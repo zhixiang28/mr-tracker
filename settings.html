@@ -239,6 +239,12 @@ async function agentPerm(id, perm, box){
   if(error || !data || !data.success){ toast((data && data.error) || "Could not save.", true); box.checked = !box.checked; return; }
   toast("Saved");
 }
+async function saveAltLogin(id){
+  const {data, error} = await supabaseClient.rpc("set_my_agent_alt_login", Object.assign(auth(), {p_agent_id: id, p_alias: $("alt_e_"+id).value.trim(), p_password: $("alt_p_"+id).value}));
+  $("alt_p_"+id).value = "";
+  if(error || !data || !data.success){ toast((data && data.error) || "Could not save.", true); return; }
+  toast("Old-style sign-in saved"); loadAgents();
+}
 async function loadAgents(){
   const box = $("agList");
   const {data, error} = await supabaseClient.rpc("get_my_agents", auth());
@@ -253,6 +259,12 @@ async function loadAgents(){
       <div style="margin-top:10px;font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)">What it may do for you</div>
       ${AGENT_PERMS.map(pm => `<label style="display:flex;align-items:flex-start;gap:9px;margin-top:7px;font-size:13px;cursor:pointer"><input type="checkbox" ${(a.perms||{})[pm.key]?"checked":""} ${a.revoked?"disabled":""} onchange="agentPerm('${a.id}','${pm.key}',this)" style="width:18px;height:18px;margin:1px 0 0;flex:none"><span><b>${pm.label}</b><br><span style="color:var(--muted);font-size:12px">${pm.desc}</span></span></label>`).join("")}
       <div style="font-size:12px;color:var(--muted);margin-top:8px">Everything it does is recorded under the agent's name. It never gets admin rights.</div>
+      ${a.old_login ? `<div style="margin-top:12px;padding:10px 12px;border:1px dashed #f59e0b;border-radius:10px;background:#fffbeb">
+        <div style="font-size:12.5px;font-weight:800;color:#92400e">Old-style sign-in (less secure)</div>
+        <div style="font-size:12px;color:#92400e;margin:3px 0 8px">This agent may also sign in with this email and password — for example the login its browser already fills in. Anyone who knows them can sign in as the agent.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="alt_e_${a.id}" type="text" value="${esc(a.alias_email||"")}" placeholder="other email, e.g. name@muse.ai" style="flex:1;min-width:170px">
+          <input id="alt_p_${a.id}" type="password" placeholder="new password (leave empty to keep)" style="flex:1;min-width:150px">
+          <button type="button" onclick="saveAltLogin('${a.id}')">Save</button></div></div>` : ""}
       <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
         <button type="button" onclick="agentAct('${a.id}','new')">${a.revoked?"Switch on with a new key":"New key"}</button>
         ${a.revoked?"":`<button type="button" onclick="agentAct('${a.id}','off')">Switch off</button>`}

@@ -120,7 +120,9 @@ async function handleContinue(){
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ msg.className="msg error"; msg.style.display="block"; msg.textContent="Enter your company email."; return; }
   // people use their 4-digit PIN; AI agent accounts sign in with their generated key (mra_…)
   if(/^mra_/i.test(pin) && !/^mra_[0-9a-f]{48}$/i.test(pin)){ msg.className="msg error"; msg.style.display="block"; msg.textContent=`This AI agent key is incomplete (${pin.length} of 52 characters). Paste the whole key, or get a new one in Settings → AI agents.`; return; }
-  if(!/^\d{4}$/.test(pin) && !/^mra_[0-9a-f]{48}$/i.test(pin)){ msg.className="msg error"; msg.style.display="block"; msg.textContent="Enter your 4-digit PIN."; return; }
+  const companyEmail = /@spacelogic\.com\.sg$/i.test(email);   // an agent with an old-style sign-in may use another email and its own password
+  if(!companyEmail && (pin.length < 4 || pin.length > 64)){ msg.className="msg error"; msg.style.display="block"; msg.textContent="Enter your password."; return; }
+  if(companyEmail && !/^\d{4}$/.test(pin) && !/^mra_[0-9a-f]{48}$/i.test(pin)){ msg.className="msg error"; msg.style.display="block"; msg.textContent="Enter your 4-digit PIN."; return; }
 
   const {data, error} = await supabaseClient.rpc("login_by_email", {p_email: email, p_pin: pin});
   if(error || !data || !data.success){ msg.className="msg error"; msg.style.display="block"; msg.textContent=(data&&data.error)||"Login failed."; return; }
