@@ -387,11 +387,27 @@
       back.querySelector('[data-a="no"]').focus();
     });
   }
+  /* ---- one-step on-page confirmation (works where the browser's own pop-up is blocked or auto-closed, e.g. AI agents) ---- */
+  function confirmOnce(o){
+    return new Promise(resolve=>{
+      const back = document.createElement("div");
+      back.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;padding:18px;z-index:1100;font-family:inherit";
+      back.setAttribute("role","alertdialog"); back.setAttribute("aria-modal","true");
+      back.innerHTML = `<div style="background:#fff;color:#1f2933;border-radius:14px;max-width:420px;width:100%;padding:22px 24px;box-shadow:0 24px 60px rgba(0,0,0,.3)">
+        <h3 style="margin:0 0 8px;font-size:17px">${esc(o.title||"Are you sure?")}</h3><p style="margin:0;font-size:13.5px;line-height:1.5;color:#475569">${esc(o.text||"")}</p>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px"><button type="button" data-a="no" style="font:inherit;font-size:13px;font-weight:700;padding:9px 16px;border-radius:8px;border:1px solid #d7dbe0;background:#fff;color:#1f2933;cursor:pointer">Cancel</button>
+        <button type="button" data-a="yes" style="font:inherit;font-size:13px;font-weight:700;padding:9px 16px;border-radius:8px;border:1px solid #2f6fed;background:#2f6fed;color:#fff;cursor:pointer">${esc(o.confirmLabel||"Yes")}</button></div></div>`;
+      const done = v=>{ document.removeEventListener("keydown", onKey); back.remove(); resolve(v); };
+      const onKey = e=>{ if(e.key==="Escape") done(false); };
+      back.addEventListener("click", e=>{ const a = e.target.getAttribute && e.target.getAttribute("data-a"); if(e.target===back || a==="no") done(false); else if(a==="yes") done(true); });
+      document.addEventListener("keydown", onKey); document.body.appendChild(back); back.querySelector('[data-a="yes"]').focus();
+    });
+  }
   const CONFIRM = {
     regen:{title:"Replace this signing link?", lines:["The link you already sent will stop working straight away.","Anyone using the old link will see an error until you send them the new one."], finalTitle:"Really replace the link?", finalText:"The original link will be disabled and cannot be brought back. Only continue if the old link was lost or sent to the wrong person.", confirmLabel:"Yes, replace the link"},
     withdraw:{title:"Withdraw this requisition?", lines:["This stops the approval chain. Nobody will be able to sign it any more.","Withdrawing is not the same as rejecting: the requester cannot fix and resubmit it."], finalTitle:"Really withdraw it?", finalText:"This cannot be undone.", confirmLabel:"Yes, withdraw it"},
     reject:{title:"Reject this requisition?", lines:["It goes back to the requester with your reason, and the approval chain stops.","The requester can then fix it and resubmit."], finalTitle:"Really reject it?", finalText:"The requester will be told and the signing links will stop working until they resubmit.", confirmLabel:"Yes, reject it"},
     del:{title:"Delete this requisition?", lines:["The requisition and all its items and signatures will be permanently removed.","Nobody will be able to open it again."], finalTitle:"Really delete it for good?", finalText:"This is permanent and cannot be undone. If you only want to stop it, use Withdraw instead.", confirmLabel:"Yes, delete it"}
   };
-  w.AppBar = {mount, setAdmin, confirmTwice, CONFIRM, guard, can};
+  w.AppBar = {mount, setAdmin, confirmTwice, confirmOnce, CONFIRM, guard, can};
 })(window);

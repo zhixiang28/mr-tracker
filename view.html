@@ -312,7 +312,7 @@ function canMark(step, steps){
 }
 async function markStep(token, order){
   const name = sessionStorage.getItem("sl_person_name") || "you";
-  if(!confirm(`${markWord(order)}? This records ${name} and the time on the requisition.`)) return;
+  if(!(await AppBar.confirmOnce({title: markWord(order) + "?", text: `This records ${name} and the time on the requisition.`, confirmLabel: markWord(order)}))) return;
   document.querySelectorAll(".mark-btn").forEach(b=>b.disabled = true);
   const {data, error} = await supabaseClient.rpc("esign_confirm_step_as", {p_token: token, p_step_order: order, p_person_id: myId, p_pin: myPin});
   if(error || !data || !data.success){ document.querySelectorAll(".mark-btn").forEach(b=>b.disabled = false); actionsMsg((data&&data.error)||(error&&error.message)||"Could not save that."); alert((data&&data.error)||(error&&error.message)||"Could not save that."); return; }
