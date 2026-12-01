@@ -55,7 +55,7 @@
   [hidden]{ display:none!important; }
   @media (max-width:520px){ .rem{ flex-wrap:wrap; } .devs{ padding-left:0; } .card{ padding:4px 14px; } }
 </style>
-<script src="session.js?v=20261201"></script>
+<script src="session.js?v=20261201b"></script>
 </head>
 <body>
 <div class="wrap">
@@ -162,6 +162,8 @@
 
   <!-- ===== Account ===== -->
   <section id="paneAccount">
+    <div class="card" id="agentNote" hidden style="border-left:4px solid var(--accent)"><h2>🤖 AI agent account</h2>
+      <div class="note" id="agentNoteText" style="padding-top:6px"></div></div>
     <form class="card" onsubmit="saveProfile(); return false;" novalidate>
       <h2>Profile</h2>
       <div class="fld"><label for="pfName">Name</label><input id="pfName" maxlength="80" autocomplete="name" oninput="profileDirty()"><div class="hint" id="pfNameNote">Shown on your requisitions and sign-offs. Signed records keep the name they were signed under.</div></div>
@@ -185,7 +187,7 @@
         </div></div>
     </div>
 
-    <form class="card" onsubmit="changeMyPin(); return false;" novalidate>
+    <form class="card" id="pinCard" onsubmit="changeMyPin(); return false;" novalidate>
       <h2>Change PIN</h2>
       <div class="note" style="padding-top:8px">Your PIN is 4 digits. You use it to sign in and to approve requisitions.</div>
       <div class="fld"><label for="pinOld">Current PIN</label><input id="pinOld" type="password" maxlength="4" inputmode="numeric" autocomplete="current-password" placeholder="••••" oninput="pinInput(this)"></div>
@@ -199,9 +201,9 @@
 </div>
 <div class="save" id="toast" role="status" aria-live="polite"></div>
 
-<script src="notify.js?v=20261201"></script>
-<script src="notifysetup.js?v=20261201"></script>
-<script src="appbar.js?v=20261201"></script>
+<script src="notify.js?v=20261201b"></script>
+<script src="notifysetup.js?v=20261201b"></script>
+<script src="appbar.js?v=20261201b"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
 const SUPABASE_URL = "https://ogxuwchojexznsxvvdhi.supabase.co";
@@ -525,6 +527,17 @@ async function changeMyPin(){
   const q = new URLSearchParams(location.search), tab = q.get("tab");
   paintTheme(); showTab(["notifications","reminders","security","agents"].includes(tab) ? tab : "account");
   loadPrefs(); loadReminders(); loadProfile();
+  // an AI agent account: its key and permissions are managed by its owner, and it cannot make agents of its own
+  supabaseClient.rpc("get_my_agent_perms", auth()).then(({data}) => {
+    if(!data || !data.success || !data.is_agent) return;
+    const tab = $("tabAgents"); if(tab){ tab.hidden = true; if(tab.getAttribute("aria-selected") === "true") showTab("account"); }
+    const pc = $("pinCard"); if(pc) pc.hidden = true;
+    const P = data.perms || {}, on = [["view","see requisitions"],["submit","submit"],["withdraw","withdraw"],["receive","mark received"],["ordered","mark ordered"],["approve","approve"],["sign","use the saved signature"]].filter(([k]) => P[k]).map(([,t]) => t);
+    $("agentNoteText").textContent = data.owner
+      ? `This agent works for ${data.owner}. ${data.owner} sets what it may do and makes new keys in their own Settings → AI agents.` + (on.length ? ` Allowed now: ${on.join(", ")}.` : " Nothing is allowed yet.")
+      : "This agent is not linked to anyone yet, so it cannot act on requisitions.";
+    $("agentNote").hidden = false;
+  }).catch(()=>{});
   if(q.get("from") === "prompt") supabaseClient.rpc("mark_notify_prompted", auth()).then(()=>{});   // they came from the post-submit offer: don't ask again
 })();
 </script>

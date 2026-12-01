@@ -226,6 +226,7 @@
   const NOTICE = [
     ["New: your own AI agent", "Open Settings → AI agents and give your agent a name — its sign-in is made for you (name-youremail plus a secret key, shown once). Requisitions it submits are yours, and drafts it starts appear in your My Drafts."],
     ["You choose what it may do", "Tick each permission separately: see your requisitions, submit, withdraw ones it sent, mark received, mark ordered, approve, and sign with your saved signature. It can only do what you could do yourself, and you can make a new key or switch it off any time."],
+    ["Your agent sees the right buttons", "When your agent signs in, it gets only the buttons you allowed (Withdraw, Mark as received, Mark as ordered, Approve for you), on the form and as one-tap cards on its dashboard."],
     ["Smoother confirmations", "Mark as ordered / Mark as received now confirm in a box on the page, so they also work in browsers that block pop-ups."],
     ["Security update", "Sign-up codes, emails and submitting are now better protected. After 5 wrong PINs, sign-in pauses for longer each time and you are emailed. Your PIN and the way you sign in are unchanged."],
     ["New: Settings → Security", "See your recent sign-in activity and turn on sign-in alerts, so you hear when your account is used on a new device. Optional — nothing changes if you skip it."],
