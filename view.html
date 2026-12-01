@@ -141,7 +141,7 @@
     .sign-meta{ font-size:10px; }
   }
 </style>
-<script src="session.js"></script>
+<script src="session.js?v=20261201b"></script>
 </head>
 <body>
 <div class="wrap">
@@ -161,11 +161,11 @@
   <div class="sheet" id="content"><div class="center-note">Loading...</div></div>
 </div>
 
-<script src="dates.js"></script>
-<script src="notify.js"></script>
-<script src="mrf.js"></script>
-<script src="mrfexport.js"></script>
-<script src="appbar.js"></script>
+<script src="dates.js?v=20261201b"></script>
+<script src="notify.js?v=20261201b"></script>
+<script src="mrf.js?v=20261201b"></script>
+<script src="mrfexport.js?v=20261201b"></script>
+<script src="appbar.js?v=20261201b"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -196,6 +196,11 @@ async function init(){
     return;
   }
 
+  // an AI agent account only sees the buttons its owner allowed (Settings → AI agents)
+  try{
+    const {data: ap} = await supabaseClient.rpc("get_my_agent_perms", {p_person_id: myId, p_pin: myPin});
+    if(ap && ap.success && ap.is_agent){ agentPerms = ap.revoked || !ap.owner_id ? {} : (ap.perms || {}); agentOwner = ap.owner || "your owner"; agentOwnerId = ap.owner_id || null; agentOwnerProc = !!ap.owner_is_procurement; }
+  }catch(_){}
   await loadRequisition(id);
 }
 
@@ -228,7 +233,8 @@ function renderActions(req, steps){
   }
 
   if(viewIsAdmin && !["Declined","Purchased","Received","Withdrawn"].includes(req.status)) edit.push(`<button class="btn-danger" onclick="rejectReq('${req.id}')">Reject</button>`);
-  if((isRequester || viewIsAdmin) && !["Purchased","Received","Withdrawn"].includes(req.status)) danger.push(`<button class="btn-danger" onclick="withdrawReq('${req.id}')">Withdraw</button>`);
+  const agentMayWithdraw = !!(agentPerms && agentPerms.withdraw && req.submitted_by_agent === myId);
+  if((isRequester || viewIsAdmin || agentMayWithdraw) && !["Purchased","Received","Withdrawn"].includes(req.status)) danger.push(`<button class="btn-danger" onclick="withdrawReq('${req.id}')">Withdraw</button>`);
   if(viewIsAdmin) del = `<div class="ab-group ab-del"><button class="btn-danger del" onclick="deleteReq('${req.id}')">Delete…</button></div>`;
 
   if(!edit.length && !share.length && !danger.length && !del) return "";
@@ -303,7 +309,21 @@ let viewLegacy = false;
 // new flow: the person whose turn it is for Procurement / Received can press the button right here (no signature)
 const markWord = o => o===2 ? "Mark as ordered" : "Mark as received";
 const isBtn = s => viewLegacy ? s.step_order===4 : s.step_order>=2;       // older 4-step requisitions: only the last (Received) step is a button
+let agentPerms = null, agentOwner = "", agentOwnerId = null, agentOwnerProc = false;
 function canMark(step, steps){
+  if(agentPerms){                                            // AI agent: only what its owner allowed; the server checks the rest
+    if(!step || !isBtn(step) || step.status!=="Pending" || !step.token) return false;
+    if(currentReq && ["Declined","Withdrawn"].includes(currentReq.status)) return false;
+    const isReceived = step.step_order === steps.length;
+    if(isReceived){
+      if(!agentPerms.receive || !currentReq || currentReq.requester_person_id !== agentOwnerId) return false;   // only the owner's own requisitions
+    } else {
+      if(!agentPerms.ordered) return false;
+      if(!(step.assigned_person_id === agentOwnerId || (!step.assigned_person_id && agentOwnerProc))) return false;   // owner must be Procurement
+    }
+    const firstA = steps.find(x=>x.status!=="Signed");
+    return !!firstA && firstA.id === step.id;
+  }
   if(!step || !isBtn(step) || step.status!=="Pending" || !step.token) return false;
   if(currentReq && ["Declined","Withdrawn"].includes(currentReq.status)) return false;
   if(step.assigned_person_id && step.assigned_person_id !== myId) return false;
@@ -312,16 +332,31 @@ function canMark(step, steps){
 }
 async function markStep(token, order){
   const name = sessionStorage.getItem("sl_person_name") || "you";
-  if(!(await AppBar.confirmOnce({title: markWord(order) + "?", text: `This records ${name} and the time on the requisition.`, confirmLabel: markWord(order)}))) return;
+  if(!(await (window.AppBar && AppBar.confirmOnce ? AppBar.confirmOnce : async () => true)({title: markWord(order) + "?", text: `This records ${name} and the time on the requisition.`, confirmLabel: markWord(order)}))) return;
   document.querySelectorAll(".mark-btn").forEach(b=>b.disabled = true);
   const {data, error} = await supabaseClient.rpc("esign_confirm_step_as", {p_token: token, p_step_order: order, p_person_id: myId, p_pin: myPin});
   if(error || !data || !data.success){ document.querySelectorAll(".mark-btn").forEach(b=>b.disabled = false); actionsMsg((data&&data.error)||(error&&error.message)||"Could not save that."); alert((data&&data.error)||(error&&error.message)||"Could not save that."); return; }
   await loadRequisition(currentReq.id);
   Notify.show({tone:"success", title: order===2 ? "Marked as ordered" : "Marked as received", sub:"Saved with your name and the time.", primary:{label:"Back to dashboard", href:"dashboard.html"}, secondary:{label:"Stay here"}});
 }
+async function agentApprove(token){
+  const sig = agentPerms && agentPerms.sign;
+  if(!(await (window.AppBar && AppBar.confirmOnce ? AppBar.confirmOnce : async () => true)({title: `Approve for ${agentOwner}?`, text: sig ? `${agentOwner}'s saved signature will be put on the form. This is recorded under this agent's name.` : "The approval is recorded under this agent's name, without a drawn signature.", confirmLabel: "Approve"}))) return;
+  document.querySelectorAll(".mark-btn").forEach(b=>b.disabled = true);
+  const {data, error} = await supabaseClient.rpc("agent_approve_step", {p_token: token, p_person_id: myId, p_pin: myPin});
+  if(error || !data || !data.success){ document.querySelectorAll(".mark-btn").forEach(b=>b.disabled = false); alert((data&&data.error)||(error&&error.message)||"Could not approve."); return; }
+  await loadRequisition(currentReq.id);
+  Notify.show({tone:"success", title:"Approved", sub:`Approved for ${agentOwner}${data.with_signature ? " with the saved signature" : ""}.`, primary:{label:"Back to dashboard", href:"dashboard.html"}, secondary:{label:"Stay here"}});
+}
 function turnBar(req, steps){
+  if(agentPerms && agentPerms.approve && !["Declined","Withdrawn"].includes(req.status)){
+    const first = steps.find(x=>x.status!=="Signed");
+    if(first && first.step_order === 1 && first.status === "Pending" && first.token && req.submitted_by_agent !== myId && req.requester_person_id !== agentOwnerId
+       && (!first.assigned_person_id || first.assigned_person_id === agentOwnerId))
+      return `<div class="turn-bar"><div><b>Waiting for approval</b><span>You may approve this for ${escHtml(agentOwner)}${agentPerms.sign ? ", with their saved signature" : ""}. It is recorded under this agent's name.</span></div><button type="button" class="mark-btn" onclick="agentApprove('${escHtml(first.token)}')">Approve for ${escHtml(agentOwner)}</button></div>`;
+  }
   const st = steps.find(x=>canMark(x, steps)); if(!st) return "";
-  return `<div class="turn-bar"><div><b>Your turn: ${escHtml(st.step_order===2 ? "Procurement" : "Received")}</b><span>${st.step_order===2 ? "Press the button once the items are ordered." : "Press the button when the items have arrived."} No signature needed.</span></div><button type="button" class="mark-btn" onclick="markStep('${escHtml(st.token)}', ${st.step_order})">${markWord(st.step_order)}</button></div>`;
+  return `<div class="turn-bar"><div><b>${agentPerms ? "For " + escHtml(agentOwner) + ": " : "Your turn: "}${escHtml(st.step_order===2 ? "Procurement" : "Received")}</b><span>${st.step_order===2 ? "Press the button once the items are ordered." : "Press the button when the items have arrived."} No signature needed.</span></div><button type="button" class="mark-btn" onclick="markStep('${escHtml(st.token)}', ${st.step_order})">${markWord(st.step_order)}</button></div>`;
 }
 // new flow: Procurement and Received are one-tap buttons, so they read "Ordered" / "Received" instead of "Signed"
 const doneWord = step => (isBtn(step) && !step.signature_data) ? (step.step_order===2 ? "Ordered" : "Received") : "Signed";
