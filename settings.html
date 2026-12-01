@@ -133,7 +133,7 @@
       <div class="note" style="padding:8px 0 4px;line-height:1.6">An AI agent (such as Muse) can work in MR Tracker <b>for you</b>:
         <br>• requisitions it submits are <b>yours</b> — you are the requester, you get the updates, and you can withdraw or fix them;
         <br>• drafts it starts appear in <b>your My Drafts</b>, ready for you to check and send;
-        <br>• it can <b>never sign, approve or press Ordered / Received</b>, and it never gets admin rights.</div>
+        <br>• you choose below exactly what else it may do — each permission is separate and off until you tick it.</div>
       <div id="agList" style="padding:6px 0 10px">Loading…</div>
     </div>
     <div class="card">
@@ -225,6 +225,22 @@ function paintTheme(){
 }
 document.querySelectorAll(".seg [data-th]").forEach(b => b.addEventListener("click", () => { Theme.set(b.dataset.th); paintTheme(); }));
 /* ---------------- my AI agents ---------------- */
+const AGENT_PERMS = [
+  {key:"view",     label:"See my requisitions",            desc:"So it can answer questions and follow up on them for you."},
+  {key:"submit",   label:"Submit requisitions for me",     desc:"They are yours: you are the requester and get the updates."},
+  {key:"withdraw", label:"Withdraw requisitions it sent",  desc:"Only ones it submitted for you, before they are purchased."},
+  {key:"receive",  label:"Mark my items as received",      desc:"Confirms delivery on your requisitions; it is recorded as done by the agent."},
+  {key:"ordered",  label:"Mark requisitions as ordered",   desc:"Only where you could do it yourself (you are Procurement, or the step is assigned to you)."},
+  {key:"approve",  label:"Approve requisitions for me",    desc:"The manager approval, only where you could approve it yourself — never your own requisitions."},
+  {key:"sign",     label:"Sign with my saved signature",   desc:"When it approves, your saved signature is put on the form. Off: the approval is recorded without a drawn signature."}
+];
+async function agentPerm(id, perm, box){
+  box.disabled = true;
+  const {data, error} = await supabaseClient.rpc("set_my_agent_perm", Object.assign(auth(), {p_agent_id: id, p_perm: perm, p_on: box.checked}));
+  box.disabled = false;
+  if(error || !data || !data.success){ toast((data && data.error) || "Could not save.", true); box.checked = !box.checked; return; }
+  toast("Saved");
+}
 async function loadAgents(){
   const box = $("agList");
   const {data, error} = await supabaseClient.rpc("get_my_agents", auth());
@@ -236,7 +252,9 @@ async function loadAgents(){
         <span class="badge" style="background:${a.revoked?"#e5e7eb;color:#4b5563":"#dcfce7;color:#15803d"}">${a.revoked?"Switched off":"Active"}</span>
         ${!a.revoked && a.key_kind==="pin" ? `<span class="badge" style="background:#fef3c7;color:#92400e" title="A short PIN is easy to guess">Uses a short PIN — make a key</span>` : ""}</div>
       <div style="font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.5">Signs in as <b style="color:var(--ink)">${esc(a.email)}</b> · last active ${esc(fmt(a.last_used))} · ${a.requisitions} requisition${a.requisitions==1?"":"s"} · ${a.drafts} open draft${a.drafts==1?"":"s"}</div>
-      <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;cursor:pointer"><input type="checkbox" ${a.can_view?"checked":""} onchange="agentAct('${a.id}', this.checked?'view_on':'view_off')" style="width:18px;height:18px;margin:0"> Let it see my requisitions (to answer questions and follow up for me)</label>
+      <div style="margin-top:10px;font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)">What it may do for you</div>
+      ${AGENT_PERMS.map(pm => `<label style="display:flex;align-items:flex-start;gap:9px;margin-top:7px;font-size:13px;cursor:pointer"><input type="checkbox" ${(a.perms||{})[pm.key]?"checked":""} ${a.revoked?"disabled":""} onchange="agentPerm('${a.id}','${pm.key}',this)" style="width:18px;height:18px;margin:1px 0 0;flex:none"><span><b>${pm.label}</b><br><span style="color:var(--muted);font-size:12px">${pm.desc}</span></span></label>`).join("")}
+      <div style="font-size:12px;color:var(--muted);margin-top:8px">Everything it does is recorded under the agent's name. It never gets admin rights.</div>
       <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
         <button type="button" onclick="agentAct('${a.id}','new')">${a.revoked?"Switch on with a new key":"New key"}</button>
         ${a.revoked?"":`<button type="button" onclick="agentAct('${a.id}','off')">Switch off</button>`}
