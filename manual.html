@@ -55,6 +55,8 @@
   figure figcaption{ font-size:12.5px; color:var(--muted); margin-top:8px; font-style:italic; }
   .shot-row{ display:flex; gap:16px; }
   .shot-row figure{ flex:1; margin:20px 0; }
+  figure.phone{ max-width:300px; }
+  .shot-row.phones{ justify-content:center; } .shot-row.phones figure{ flex:0 1 300px; }
 
   .flow-widget{ background:var(--bg); border-radius:14px; padding:28px 24px; margin:24px 0 32px; }
   .flow-track{ display:flex; justify-content:space-between; position:relative; margin-bottom:22px; }
@@ -199,17 +201,23 @@
       <h2>Using it on a phone</h2>
       <p>On a phone the tracker opens in a <b>simple view</b> with only what you need on the go: the Dashboard (tap the chips — All, Needs action, In progress, Done — to filter, and use the big button on a card to sign or fix it in one tap), opening and signing requisitions, a new requisition, My Drafts, Purchase History prices, and Settings → Account and Notifications.</p>
       <p>Analytics, Projects, Admin Settings, exporting (PDF / CSV / Share), Duplicate, the currency converter, the Suppliers tab and reminder limits are hidden. Need one of them? Open your name menu → <b>Switch to full version</b>. The phone remembers your choice; switch back from the same menu. Computers always show the full version.</p>
+      <div class="shot-row phones">
+        <figure class="phone"><img src="images/manual-phone-dashboard.png" alt="Dashboard on a phone" loading="lazy"><figcaption>Dashboard on a phone: filter chips and a one-tap button on the card</figcaption></figure>
+        <figure class="phone"><img src="images/manual-phone-form.png" alt="A requisition on a phone" loading="lazy"><figcaption>A requisition on a phone: your step at the top, with one big button</figcaption></figure>
+      </div>
       <p>When you open a signing link on a phone you see a readable summary (amount, details, items, who has signed) with big <b>Decline</b> and <b>Approve &amp; sign</b> buttons at the bottom; signing opens as a sheet with a large drawing area. <b>View original form</b> shows the paper form if you want it.</p>
       <p>To install it: on a computer open your name menu → <b>Get the phone app</b> and scan the code with your phone. On iPhone use Safari → Share → Add to Home Screen; on Android use Chrome → Install app.</p>
     </div>
     <div class="sec" id="dark">
       <h2>Light and dark mode</h2>
       <p>Open your name menu → <b>Settings</b> → <b>Account</b> → <b>Appearance</b> and choose <b>Auto</b> (follows your phone or computer), <b>Light</b> or <b>Dark</b>. It applies to every page on that device, including the requisition form and the signing pages. Printing and PDFs always come out on white paper.</p>
+      <figure><img src="images/manual-dark.png" alt="Dashboard in dark mode" loading="lazy"><figcaption>Dark mode</figcaption></figure>
     </div>
     <div class="sec" id="fx">
       <h2>Prices in another currency</h2>
       <p>Every material row has a small currency box next to <b>Unit price</b> (it starts as <b>SGD</b>). To price a row in another currency, such as <b>CNY</b>, change that box and type the price in that currency; it converts automatically to <b>SGD</b> using the live exchange rate. You see <i>≈ 20.00 SGD</i> under the price, and the totals, approval level and PDF use the converted amount. Delivery / tax converts the same way.</p>
       <p>A blue bar appears above the table whenever a row uses another currency and shows the rate — type your own rate there if you have a bank or supplier rate, or press ↻ for the latest. When you submit, the original amount and rate are added to the item description, e.g. “[Priced 100 CNY @ 0.2 SGD]”, so everyone can trace it. Rows already in SGD are not converted.</p>
+      <figure><img src="images/manual-currency.png" alt="A material row priced in USD" loading="lazy"><figcaption>A row priced in USD: the converted SGD amount shows under the price, and the rate in the blue bar</figcaption></figure>
     </div>
     <div class="sec" id="exportfmt">
       <h2>One export format everywhere</h2>
@@ -218,20 +226,24 @@
     <div class="sec" id="exportopt">
       <h2>Leaving “Received by” out of a PDF or CSV</h2>
       <p>Next to the <b>Export PDF</b> / <b>Export CSV</b> buttons (on the form, the form view and the signing page) there is a tick box <b>Include “Received by”</b>. Untick it and the PDF and CSV leave the Received line out — handy when you send the form before the items arrive. The choice is remembered on that device. On the form, <b>PROCUREMENT DEPT</b> is underlined and shares one line with <b>PROCESSED BY</b>.</p>
+      <figure><img src="images/manual-export.png" alt="Export bar with the Include Received by tick box" loading="lazy"><figcaption>The export bar: untick “Include ‘Received by’” to leave that line out</figcaption></figure>
     </div>
     <div class="sec" id="shareddrafts">
       <h2>Sharing a draft so others can edit it</h2>
       <p>Press <b>Share</b> on the form (or on a draft in <b>My Drafts</b>), tick the colleagues who should help, and press <b>Save</b>. They are notified and the draft appears in their <b>My Drafts</b> marked “Shared by …”. Everyone with access edits the <i>same</i> draft: your changes save automatically and theirs appear on your screen within about 15 seconds (if you have nothing unsaved).</p>
       <p>If two people save at the same moment, you are asked whether to load the other person's version or keep yours — nothing is overwritten silently. Only the person who started the draft can share or delete it; others can use <b>Remove</b> to take it off their own list. When anyone submits it as a requisition, the draft leaves everyone's list.</p>
+      <figure><img src="images/manual-share.png" alt="Share this draft dialog" loading="lazy"><figcaption>Share a draft: tick the people who may edit it with you</figcaption></figure>
     </div>
     <div class="sec" id="security">
       <h2>Account security</h2>
       <p>Your 4-digit PIN works as before. Open your name menu → <b>Settings</b> → <b>Security</b> to see your <b>recent sign-in activity</b> (successful sign-ins, wrong PINs, and pauses) and to turn on <b>sign-in alerts</b> — an email when your account signs in from a device or browser not seen before. You are offered this once on the Dashboard; skipping it changes nothing.</p>
       <p>After 5 wrong PINs, sign-in pauses for 15 minutes, then 1 hour, then 6 hours if it keeps happening, and you are emailed. If you see activity that was not you, change your PIN (Settings → Account) and tell an admin. Sign-up codes are emailed by the server and can be requested at most once a minute.</p>
+      <figure><img src="images/manual-security.png" alt="Settings, Security tab" loading="lazy"><figcaption>Settings → Security: sign-in alerts and your recent sign-in activity</figcaption></figure>
     </div>
     <div class="sec" id="myagents">
       <h2>Your own AI agent</h2>
       <p>Open <b>Settings → AI agents</b> to create an agent that works for you: you only give it a name. Its sign-in is made for you — the email is <b>[agent name]-[your email name]@spacelogic.com.sg</b> (for example muse-zhixiang@spacelogic.com.sg) and a secret key is generated and shown once. AI agents can only sign in with this generated key, never with a short PIN. Requisitions it submits are yours (you are the requester and get the updates), and drafts it starts appear in your My Drafts. For each agent you tick what it may do for you: <b>see your requisitions</b>, <b>submit requisitions</b>, <b>withdraw ones it sent</b>, <b>mark your items as received</b>, <b>mark as ordered</b>, <b>approve for you</b> and <b>sign with your saved signature</b> — each is a separate tick box, and it can only do what you could do yourself (it never approves your own requisitions). You can make a new key, switch it off or unlink it at any time.</p>
+      <figure><img src="images/manual-myagents.png" alt="Settings, AI agents tab" loading="lazy"><figcaption>Settings → AI agents: tick what your agent may do for you</figcaption></figure>
       <p><b>What the agent sees.</b> When the agent signs in, it gets only the buttons you allowed, and only where they will work:</p>
       <ul>
         <li><b>Withdraw</b>: on requisitions the agent submitted itself.</li>
@@ -240,6 +252,7 @@
         <li><b>Approve for [you]</b>: on other people's requisitions waiting for your approval. Your saved signature is added only if "sign" is ticked. It never appears on your own requisitions.</li>
       </ul>
       <p>On the agent's dashboard these show as "For [you]: …" cards with one-tap buttons. Everything it does is recorded under the agent's name. The agent's own Settings page says whose agent it is and what it may do. It has no Change PIN and cannot make agents of its own, because only you manage its key and permissions.</p>
+      <figure><img src="images/manual-agent-view.png" alt="An AI agent's view of a requisition waiting for approval" loading="lazy"><figcaption>What an agent with “approve” switched on sees on a requisition waiting for its owner's approval</figcaption></figure>
     </div>
     <div class="sec" id="agents">
       <h2>AI agents (admins)</h2>
@@ -249,6 +262,7 @@
       <h2>Saving drafts</h2>
       <p>You do not have to remember to save. As soon as the form has at least one item, it saves itself to your account a moment after you stop typing (you will see “Auto-saved to My Drafts” under the buttons). You can still press <b>Save Draft</b> to save at once.</p>
       <p>Open <b>My Drafts</b> (on the Dashboard or the form) for a full page listing every draft with its item count, total and last-saved time. Press <b>Continue</b> to carry on from any device, or <b>Delete</b> to throw one away. A draft leaves the list when you submit it.</p>
+      <figure><img src="images/manual-drafts.png" alt="My Drafts page" loading="lazy"><figcaption>My Drafts: continue, share or delete a draft. Drafts others shared with you are marked “Shared by …”</figcaption></figure>
     </div>
 
     <div class="sec" id="declined">
@@ -274,7 +288,9 @@
       </ol>
       <p>If a step is already tied to someone's account, only that person (signed in) can sign it.</p>
       <figure><img src="images/manual-esign.png" alt="Signing screen: approve and sign, or decline"><figcaption>The signing screen — draw your signature to approve, or switch to Decline and give a reason</figcaption></figure>
-      <p>After the manager signs, the same link opens on the next person's turn (Procurement → Mark as ordered, then Mark as received). If you picked a verifier on the form they were notified automatically, and when the manager signs, everyone with the <b>Procurement</b> role is notified (if they turned notifications on). Otherwise just forward the link. Signing happens only through the link; the dashboard is for tracking.</p>
+      <p>After the manager signs, the same link opens on the next person's turn (Procurement → Mark as ordered, then Mark as received). If you picked a verifier on the form they were notified automatically, and when the manager signs, everyone with the <b>Procurement</b> role is notified (if they turned notifications on). Otherwise just forward the link. Only the manager approval needs a drawn signature.</p>
+      <p><b>Procurement and Received are one tap.</b> When it is your turn to order or to confirm delivery, open the requisition from the dashboard. A blue bar at the top says <b>Your turn</b> with a <b>Mark as ordered</b> or <b>Mark as received</b> button. Press it and confirm in the box, and your name and the time are recorded. No signature is needed. On a phone the same button is also on the dashboard card.</p>
+      <figure><img src="images/manual-onetap.png" alt="Your turn: Procurement, with a Mark as ordered button" loading="lazy"><figcaption>Your turn as Procurement: one button, no signature</figcaption></figure>
       <p>If your admin turned on <b>Check appointments when signing</b>, the verification box can only be signed by someone who is signed in and whose appointment covers the amount; others see a message saying who is needed.</p>
     </div>
 

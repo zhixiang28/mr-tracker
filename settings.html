@@ -55,7 +55,7 @@
   [hidden]{ display:none!important; }
   @media (max-width:520px){ .rem{ flex-wrap:wrap; } .devs{ padding-left:0; } .card{ padding:4px 14px; } }
 </style>
-<script src="session.js?v=20261201c"></script>
+<script src="session.js?v=20261201e"></script>
 </head>
 <body>
 <div class="wrap">
@@ -201,9 +201,9 @@
 </div>
 <div class="save" id="toast" role="status" aria-live="polite"></div>
 
-<script src="notify.js?v=20261201c"></script>
-<script src="notifysetup.js?v=20261201c"></script>
-<script src="appbar.js?v=20261201c"></script>
+<script src="notify.js?v=20261201e"></script>
+<script src="notifysetup.js?v=20261201e"></script>
+<script src="appbar.js?v=20261201e"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
 const SUPABASE_URL = "https://ogxuwchojexznsxvvdhi.supabase.co";
@@ -329,10 +329,13 @@ async function saveAlerts(on){
   if(error || !data || !data.success){ toast((data && data.error) || "Could not save.", true); $("secAlerts").checked = !on; return; }
   toast(on ? "Sign-in alerts are on" : "Sign-in alerts are off");
 }
+let isAgentAccount = false;
 function showTab(n){
+  if(n === "agents" && isAgentAccount) n = "account";
   if(n === "security") loadSecurity();
   if(n === "agents"){ loadAgents(); agentPreview(); }
-  ["notifications","reminders","security","agents","account"].forEach(k=>{ $("pane"+k[0].toUpperCase()+k.slice(1)).hidden = k !== n; $("tab"+k[0].toUpperCase()+k.slice(1)).setAttribute("aria-selected", k === n); });
+  ["notifications","reminders","security","agents","account"].forEach(k=>{ const K = k[0].toUpperCase()+k.slice(1), pane = $("pane"+K), tab = $("tab"+K);
+    if(pane) pane.hidden = k !== n; if(tab) tab.setAttribute("aria-selected", k === n); });
   history.replaceState(null, "", "settings.html?tab=" + n);
 }
 
@@ -530,7 +533,10 @@ async function changeMyPin(){
   // an AI agent account: its key and permissions are managed by its owner, and it cannot make agents of its own
   supabaseClient.rpc("get_my_agent_perms", auth()).then(({data}) => {
     if(!data || !data.success || !data.is_agent) return;
-    const tab = $("tabAgents"); if(tab){ tab.hidden = true; if(tab.getAttribute("aria-selected") === "true") showTab("account"); }
+    isAgentAccount = true;
+    const tab = $("tabAgents"); if(tab && tab.getAttribute("aria-selected") === "true") showTab("account");
+    // remove (not just hide) the AI agents tab and pane, so nothing half-loaded is left on the page for an agent to read
+    ["tabAgents","paneAgents"].forEach(id => { const el = $(id); if(el) el.remove(); });
     const pc = $("pinCard"); if(pc) pc.hidden = true;
     const P = data.perms || {}, on = [["view","see requisitions"],["submit","submit"],["withdraw","withdraw"],["receive","mark received"],["ordered","mark ordered"],["approve","approve"],["sign","use the saved signature"]].filter(([k]) => P[k]).map(([,t]) => t);
     $("agentNoteText").textContent = data.owner
