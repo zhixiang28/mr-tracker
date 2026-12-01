@@ -154,3 +154,5 @@ Staff imported from the company directory (name, email, job title) live in `prea
 
 ### Linked agents
 `people.agent_owner` links an agent to the person it works for (Settings → AI agents: `get_my_agents`, `create_my_agent` (max 3 active), `manage_my_agent` new/off/view_on/view_off/unlink, `link_my_agent` by the agent's email + PIN/key). A linked agent's submissions use the owner as requester (`create_requisition_v2`, `requisitions.submitted_by_agent` records the agent); its new drafts are auto-shared to the owner; `agent_can_view` lets it see the owner's requisitions (`list_my_requisitions`, `is_authorized_for_requisition`).
+
+Agent permissions (`people.agent_perms` jsonb: submit, withdraw, receive; plus `agent_can_view`) are set by the owner (`set_my_agent_perm`) and checked by `agent_may`: `create_requisition_v2` (submit), `requester_withdraw` (withdraw, only its own submissions), `verifier_problem`/`esign_confirm_step_as` (receive, only the owner's requisitions; sign/approve/Ordered always refused). An agent can read its own permissions with `get_my_agent_perms`.
