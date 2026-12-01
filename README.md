@@ -150,3 +150,7 @@ Staff imported from the company directory (name, email, job title) live in `prea
 
 ## AI agents
 `people.is_agent` accounts (Admin Settings → AI agents; `admin_create_agent`, `admin_list_agents`, `admin_agent_key`) sign in like people but with a long random key (`mra_…`, stored hashed in `pin_hash`) passed as `p_pin`. Same lockout rules; roles never include Admin; `verifier_problem` refuses all signing/approving/Ordered/Received for agents; they are not offered in the draft-share picker and receive no security emails. A hand-made agent account (e.g. Muse) can also exist with a normal PIN — set `is_agent = true` on it.
+
+
+### Linked agents
+`people.agent_owner` links an agent to the person it works for (Settings → AI agents: `get_my_agents`, `create_my_agent` (max 3 active), `manage_my_agent` new/off/view_on/view_off/unlink, `link_my_agent` by the agent's email + PIN/key). A linked agent's submissions use the owner as requester (`create_requisition_v2`, `requisitions.submitted_by_agent` records the agent); its new drafts are auto-shared to the owner; `agent_can_view` lets it see the owner's requisitions (`list_my_requisitions`, `is_authorized_for_requisition`).
