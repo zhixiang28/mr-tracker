@@ -138,10 +138,8 @@
     </div>
     <div class="card">
       <h2>Add an AI agent</h2>
-      <div class="row"><div class="ico">＋</div><div class="txt"><b>Create a new agent</b><span>It gets its own sign-in and a long secret key (shown once) to put in the agent's settings.</span>
-        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input id="agName" placeholder="Agent name, e.g. Muse" maxlength="40" style="flex:1;min-width:160px"><button type="button" class="primary" onclick="createAgent()">Create</button></div></div></div>
-      <div class="row"><div class="ico">🔗</div><div class="txt"><b>Link an agent you already have</b><span>Enter the agent's sign-in email and its PIN or key.</span>
-        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input id="lkEmail" type="email" placeholder="agent's email" style="flex:1;min-width:160px"><input id="lkSecret" type="password" placeholder="its PIN or key" style="flex:1;min-width:120px"><button type="button" onclick="linkAgent()">Link</button></div></div></div>
+      <div class="row"><div class="ico">＋</div><div class="txt"><b>Create a new agent</b><span>Just give it a name. Its sign-in is made for you: the email will be <b id="agPreview" style="word-break:break-all">name-you@spacelogic.com.sg</b> and a secret key is generated (shown once) to put in the agent's settings.</span>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input id="agName" placeholder="Agent name, e.g. Muse" maxlength="30" oninput="agentPreview()" style="flex:1;min-width:160px"><button type="button" class="primary" onclick="createAgent()">Create</button></div></div></div>
     </div>
   </section>
 
@@ -259,7 +257,7 @@ async function loadAgents(){
         <button type="button" onclick="agentAct('${a.id}','new')">${a.revoked?"Switch on with a new key":"New key"}</button>
         ${a.revoked?"":`<button type="button" onclick="agentAct('${a.id}','off')">Switch off</button>`}
         <button type="button" onclick="agentAct('${a.id}','unlink')" style="color:#b91c1c">Unlink</button></div></div>`).join("")
-    : `<div style="color:var(--muted);font-size:13px;padding:6px 0">No agents linked to you yet. Create one below, or link one you already have.</div>`;
+    : `<div style="color:var(--muted);font-size:13px;padding:6px 0">No AI agents yet. Create one below — just give it a name.</div>`;
 }
 function showAgentKey(name, email, key){
   const back = document.createElement("div"); back.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:14px;z-index:1500";
@@ -279,11 +277,10 @@ async function createAgent(){
   if(error || !data || !data.success){ toast((data && data.error) || "Could not create the agent.", true); return; }
   $("agName").value = ""; showAgentKey(data.name, data.email, data.key); loadAgents();
 }
-async function linkAgent(){
-  const {data, error} = await supabaseClient.rpc("link_my_agent", Object.assign(auth(), {p_agent_email: $("lkEmail").value.trim(), p_agent_secret: $("lkSecret").value}));
-  $("lkSecret").value = "";
-  if(error || !data || !data.success){ toast((data && data.error) || "Could not link the agent.", true); return; }
-  $("lkEmail").value = ""; toast(`${data.name} is now linked to you`); loadAgents();
+function agentPreview(){
+  const slug = ($("agName").value || "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "name";
+  const mine = (($("pfEmail") && $("pfEmail").value) || sessionStorage.getItem("sl_email") || "you@spacelogic.com.sg").split("@")[0].toLowerCase();
+  $("agPreview").textContent = `${slug}-${mine}@spacelogic.com.sg`;
 }
 async function agentAct(id, action){
   const ask = {new: "Make a new key? The agent's old PIN or key stops working at once.", off: "Switch this agent off? It can no longer sign in until you make a new key.", unlink: "Unlink this agent? Its requisitions stay yours, but new drafts will no longer appear in your list."}[action];
@@ -320,7 +317,7 @@ async function saveAlerts(on){
 }
 function showTab(n){
   if(n === "security") loadSecurity();
-  if(n === "agents") loadAgents();
+  if(n === "agents"){ loadAgents(); agentPreview(); }
   ["notifications","reminders","security","agents","account"].forEach(k=>{ $("pane"+k[0].toUpperCase()+k.slice(1)).hidden = k !== n; $("tab"+k[0].toUpperCase()+k.slice(1)).setAttribute("aria-selected", k === n); });
   history.replaceState(null, "", "settings.html?tab=" + n);
 }
