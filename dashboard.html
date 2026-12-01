@@ -235,6 +235,7 @@
     #reqTable tr.req-row td{ display:block; padding:0; border:0; }
     #reqTable tr.req-row td:nth-child(1){ grid-area:trk; font-size:11.5px; } #reqTable tr.req-row td:nth-child(2){ grid-area:proj; min-width:0; }
     #reqTable tr.req-row td:nth-child(3){ grid-area:by; font-size:11.5px; color:var(--muted); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #reqTable tr.req-row td.reqby > div{ display:inline; margin-left:4px; } #reqTable tr.req-row td.reqby .chip{ margin-top:0 !important; padding:1px 6px; font-size:10.5px; }
     #reqTable tr.req-row td:nth-child(4){ grid-area:date; text-align:right; font-size:11.5px; color:var(--muted); }
     #reqTable tr.req-row td:nth-child(5){ grid-area:total; text-align:right; font-weight:800; font-size:13.5px; }
     #reqTable tr.req-row td:nth-child(6){ grid-area:stage; margin-top:3px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
@@ -258,7 +259,7 @@
     .hover-pop{ display:none !important; }
   }
 </style>
-<script src="session.js?v=20261201b"></script>
+<script src="session.js?v=20261201c"></script>
 </head>
 <body>
 <div class="app" id="app" style="display:none">
@@ -329,10 +330,10 @@
 
 <div class="hover-pop" id="hoverPop"></div>
 
-<script src="dates.js?v=20261201b"></script>
-<script src="notify.js?v=20261201b"></script>
-<script src="mrf.js?v=20261201b"></script>
-<script src="appbar.js?v=20261201b"></script>
+<script src="dates.js?v=20261201c"></script>
+<script src="notify.js?v=20261201c"></script>
+<script src="mrf.js?v=20261201c"></script>
+<script src="appbar.js?v=20261201c"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
 const SUPABASE_URL = "https://ogxuwchojexznsxvvdhi.supabase.co";
@@ -654,8 +655,8 @@ function render(){
     const mainRow = `
       <tr class="req-row" data-rid="${r.id}" onclick="goFull('${r.id}')">
         <td class="tracking"><a class="trk-link" href="view.html?id=${r.id}" onclick="event.stopPropagation()" title="Open the full form">${escapeHtml(r.tracking_no||"-")}<svg class="trk-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7"/><path d="M21 3l-9 9"/><path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/></svg></a></td>
-        <td class="proj">${escapeHtml(r.project_name||"-")}${r.submitted_by_agent_name?` <span class="chip" style="background:#ede9fe;color:#6d28d9" title="Sent for you by your AI agent">🤖 ${escapeHtml(String(r.submitted_by_agent_name).replace(/^.*\(AI Agent: (.*)\)$/,"$1"))}</span>`:""}<div class="muted">${escapeHtml(r.project_location||"")}</div>${chips?`<div class="chips">${chips}</div>`:""}${declineSnippet(r)}</td>
-        <td>${escapeHtml(r.request_by||"-")}</td>
+        <td class="proj">${escapeHtml(r.project_name||"-")}<div class="muted">${escapeHtml(r.project_location||"")}</div>${chips?`<div class="chips">${chips}</div>`:""}${declineSnippet(r)}</td>
+        <td class="reqby">${escapeHtml(r.request_by||"-")}${r.submitted_by_agent_name?`<div><span class="chip" style="background:#ede9fe;color:#6d28d9;margin-top:3px" title="Sent for you by your AI agent">🤖 ${escapeHtml(String(r.submitted_by_agent_name).replace(/^.*\(AI Agent: (.*)\)$/,"$1"))}</span></div>`:""}</td>
         <td class="muted">${fmtDMY(r.form_date)||"-"}</td>
         <td>${fmtMoney(r.grand_total)}</td>
         <td>${renderProgressCell(r)}${!act ? "" : act.quick ? `<button type="button" class="qa-btn quick" onclick="event.stopPropagation(); quickConfirm('${escapeHtml(act.quick.token)}', ${act.quick.order}, '${escapeHtml(r.tracking_no||"")}')">${escapeHtml(act.label)} ✓</button>` : `<a class="qa-btn" href="${escapeHtml(act.href)}" onclick="event.stopPropagation()">${escapeHtml(act.label)} →</a>`}</td>
