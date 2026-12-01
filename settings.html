@@ -64,7 +64,7 @@
   <div class="pagehead">
     <div>
       <h1>Settings</h1>
-      <div class="sub">Your profile, notifications, security and reminders, all in one place</div>
+      <div class="sub">Your profile, notifications, security, AI agents and reminders, all in one place</div>
     </div>
   </div>
 
@@ -72,6 +72,7 @@
     <button type="button" role="tab" id="tabAccount" aria-selected="true" onclick="showTab('account')">👤 Account</button>
     <button type="button" role="tab" id="tabNotifications" aria-selected="false" onclick="showTab('notifications')">🔔 Notifications</button>
     <button type="button" role="tab" id="tabSecurity" aria-selected="false" onclick="showTab('security')">🔒 Security</button>
+    <button type="button" role="tab" data-full id="tabAgents" aria-selected="false" onclick="showTab('agents')">🤖 AI agents</button>
     <button type="button" role="tab" data-full id="tabReminders" aria-selected="false" onclick="showTab('reminders')">⏰ Reminders</button>
   </div>
 
@@ -126,6 +127,24 @@
   </section>
 
   <!-- ===== Security ===== -->
+  <section id="paneAgents" hidden>
+    <div class="card">
+      <h2>My AI agents</h2>
+      <div class="note" style="padding:8px 0 4px;line-height:1.6">An AI agent (such as Muse) can work in MR Tracker <b>for you</b>:
+        <br>• requisitions it submits are <b>yours</b> — you are the requester, you get the updates, and you can withdraw or fix them;
+        <br>• drafts it starts appear in <b>your My Drafts</b>, ready for you to check and send;
+        <br>• it can <b>never sign, approve or press Ordered / Received</b>, and it never gets admin rights.</div>
+      <div id="agList" style="padding:6px 0 10px">Loading…</div>
+    </div>
+    <div class="card">
+      <h2>Add an AI agent</h2>
+      <div class="row"><div class="ico">＋</div><div class="txt"><b>Create a new agent</b><span>It gets its own sign-in and a long secret key (shown once) to put in the agent's settings.</span>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input id="agName" placeholder="Agent name, e.g. Muse" maxlength="40" style="flex:1;min-width:160px"><button type="button" class="primary" onclick="createAgent()">Create</button></div></div></div>
+      <div class="row"><div class="ico">🔗</div><div class="txt"><b>Link an agent you already have</b><span>Enter the agent's sign-in email and its PIN or key.</span>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input id="lkEmail" type="email" placeholder="agent's email" style="flex:1;min-width:160px"><input id="lkSecret" type="password" placeholder="its PIN or key" style="flex:1;min-width:120px"><button type="button" onclick="linkAgent()">Link</button></div></div></div>
+    </div>
+  </section>
+
   <section id="paneSecurity" hidden>
     <div class="card">
       <h2>Sign-in alerts</h2>
@@ -205,6 +224,59 @@ function paintTheme(){
   $("thNote").textContent = m === "auto" ? "Auto follows your phone or computer (now " + (Theme.isDark() ? "dark" : "light") + ")." : m === "dark" ? "Dark on this device." : "Light on this device.";
 }
 document.querySelectorAll(".seg [data-th]").forEach(b => b.addEventListener("click", () => { Theme.set(b.dataset.th); paintTheme(); }));
+/* ---------------- my AI agents ---------------- */
+async function loadAgents(){
+  const box = $("agList");
+  const {data, error} = await supabaseClient.rpc("get_my_agents", auth());
+  if(error || !data || !data.success){ box.textContent = (data && data.error) || "Could not load your agents."; return; }
+  const fmt = d => d ? new Date(d).toLocaleString("en-SG",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}) : "never";
+  const ag = data.agents || [];
+  box.innerHTML = ag.length ? ag.map(a => `<div style="border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:10px">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:14.5px">🤖 ${esc(a.name)}</b>
+        <span class="badge" style="background:${a.revoked?"#e5e7eb;color:#4b5563":"#dcfce7;color:#15803d"}">${a.revoked?"Switched off":"Active"}</span>
+        ${!a.revoked && a.key_kind==="pin" ? `<span class="badge" style="background:#fef3c7;color:#92400e" title="A short PIN is easy to guess">Uses a short PIN — make a key</span>` : ""}</div>
+      <div style="font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.5">Signs in as <b style="color:var(--ink)">${esc(a.email)}</b> · last active ${esc(fmt(a.last_used))} · ${a.requisitions} requisition${a.requisitions==1?"":"s"} · ${a.drafts} open draft${a.drafts==1?"":"s"}</div>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;cursor:pointer"><input type="checkbox" ${a.can_view?"checked":""} onchange="agentAct('${a.id}', this.checked?'view_on':'view_off')" style="width:18px;height:18px;margin:0"> Let it see my requisitions (to answer questions and follow up for me)</label>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <button type="button" onclick="agentAct('${a.id}','new')">${a.revoked?"Switch on with a new key":"New key"}</button>
+        ${a.revoked?"":`<button type="button" onclick="agentAct('${a.id}','off')">Switch off</button>`}
+        <button type="button" onclick="agentAct('${a.id}','unlink')" style="color:#b91c1c">Unlink</button></div></div>`).join("")
+    : `<div style="color:var(--muted);font-size:13px;padding:6px 0">No agents linked to you yet. Create one below, or link one you already have.</div>`;
+}
+function showAgentKey(name, email, key){
+  const back = document.createElement("div"); back.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:14px;z-index:1500";
+  back.innerHTML = `<div style="background:var(--paper,#fff);color:var(--ink);border-radius:16px;max-width:520px;width:100%;padding:20px 22px;box-shadow:0 24px 60px rgba(0,0,0,.35)">
+    <h3 style="margin:0 0 6px">Sign-in for ${esc(name)}</h3>
+    <p style="font-size:13px;color:#b91c1c;margin:0 0 12px"><b>Copy the key now — it is shown only once.</b> Put it in the agent's secret settings, never in a chat or in code.</p>
+    <div style="font-size:11px;font-weight:700;color:var(--muted)">EMAIL</div><input readonly value="${esc(email)}" style="width:100%;font:12.5px monospace;margin:3px 0 10px">
+    <div style="font-size:11px;font-weight:700;color:var(--muted)">KEY (use it where a PIN is asked)</div><input readonly id="agKey" value="${esc(key)}" style="width:100%;font:12.5px monospace;margin:3px 0 14px">
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" id="agCopy">Copy key</button><button type="button" class="primary" id="agDone">I have saved it</button></div></div>`;
+  document.body.appendChild(back);
+  back.querySelector("#agCopy").onclick = () => { try{ navigator.clipboard.writeText(key); }catch(_){} back.querySelector("#agCopy").textContent = "Copied ✓"; };
+  back.querySelector("#agDone").onclick = () => back.remove();
+}
+async function createAgent(){
+  const name = $("agName").value.trim(); if(!name){ toast("Give the agent a name.", true); return; }
+  const {data, error} = await supabaseClient.rpc("create_my_agent", Object.assign(auth(), {p_name: name}));
+  if(error || !data || !data.success){ toast((data && data.error) || "Could not create the agent.", true); return; }
+  $("agName").value = ""; showAgentKey(data.name, data.email, data.key); loadAgents();
+}
+async function linkAgent(){
+  const {data, error} = await supabaseClient.rpc("link_my_agent", Object.assign(auth(), {p_agent_email: $("lkEmail").value.trim(), p_agent_secret: $("lkSecret").value}));
+  $("lkSecret").value = "";
+  if(error || !data || !data.success){ toast((data && data.error) || "Could not link the agent.", true); return; }
+  $("lkEmail").value = ""; toast(`${data.name} is now linked to you`); loadAgents();
+}
+async function agentAct(id, action){
+  const ask = {new: "Make a new key? The agent's old PIN or key stops working at once.", off: "Switch this agent off? It can no longer sign in until you make a new key.", unlink: "Unlink this agent? Its requisitions stay yours, but new drafts will no longer appear in your list."}[action];
+  if(ask && !confirm(ask)){ loadAgents(); return; }
+  const {data, error} = await supabaseClient.rpc("manage_my_agent", Object.assign(auth(), {p_agent_id: id, p_action: action}));
+  if(error || !data || !data.success){ toast((data && data.error) || "Could not do that.", true); loadAgents(); return; }
+  if(data.key){ const card = (document.querySelector(`[onclick*="${id}"]`)||{}); showAgentKey("your agent", data.email, data.key); }
+  else toast(action==="view_on" ? "It can see your requisitions" : action==="view_off" ? "It can no longer see your requisitions" : "Done");
+  loadAgents();
+}
+
 /* ---------------- security ---------------- */
 function deviceOf(ua){
   ua = String(ua||"");
@@ -230,7 +302,8 @@ async function saveAlerts(on){
 }
 function showTab(n){
   if(n === "security") loadSecurity();
-  ["notifications","reminders","security","account"].forEach(k=>{ $("pane"+k[0].toUpperCase()+k.slice(1)).hidden = k !== n; $("tab"+k[0].toUpperCase()+k.slice(1)).setAttribute("aria-selected", k === n); });
+  if(n === "agents") loadAgents();
+  ["notifications","reminders","security","agents","account"].forEach(k=>{ $("pane"+k[0].toUpperCase()+k.slice(1)).hidden = k !== n; $("tab"+k[0].toUpperCase()+k.slice(1)).setAttribute("aria-selected", k === n); });
   history.replaceState(null, "", "settings.html?tab=" + n);
 }
 
@@ -423,7 +496,7 @@ async function changeMyPin(){
 (function init(){
   if(!myId || !myPin) return;
   const q = new URLSearchParams(location.search), tab = q.get("tab");
-  paintTheme(); showTab(["notifications","reminders","security"].includes(tab) ? tab : "account");
+  paintTheme(); showTab(["notifications","reminders","security","agents"].includes(tab) ? tab : "account");
   loadPrefs(); loadReminders(); loadProfile();
   if(q.get("from") === "prompt") supabaseClient.rpc("mark_notify_prompted", auth()).then(()=>{});   // they came from the post-submit offer: don't ask again
 })();
