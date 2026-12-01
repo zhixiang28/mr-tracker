@@ -221,9 +221,12 @@
     }
   }
   /* ---- one-time "What's new" notice (remembered per browser; bump the id to show a new one) ---- */
-  const VERSION = "2026.11.15";
-  const NOTICE_ID = "upgrade-2026-11a";
+  const VERSION = "2026.12.01";
+  const NOTICE_ID = "upgrade-2026-12a";
   const NOTICE = [
+    ["New: your own AI agent", "Open Settings → AI agents and give your agent a name — its sign-in is made for you (name-youremail plus a secret key, shown once). Requisitions it submits are yours, and drafts it starts appear in your My Drafts."],
+    ["You choose what it may do", "Tick each permission separately: see your requisitions, submit, withdraw ones it sent, mark received, mark ordered, approve, and sign with your saved signature. It can only do what you could do yourself, and you can make a new key or switch it off any time."],
+    ["Smoother confirmations", "Mark as ordered / Mark as received now confirm in a box on the page, so they also work in browsers that block pop-ups."],
     ["Security update", "Sign-up codes, emails and submitting are now better protected. After 5 wrong PINs, sign-in pauses for longer each time and you are emailed. Your PIN and the way you sign in are unchanged."],
     ["New: Settings → Security", "See your recent sign-in activity and turn on sign-in alerts, so you hear when your account is used on a new device. Optional — nothing changes if you skip it."],
     ["Share a draft", "Press Share on a draft to let colleagues edit it with you."],
