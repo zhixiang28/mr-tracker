@@ -138,7 +138,7 @@
     </div>
     <div class="card">
       <h2>Add an AI agent</h2>
-      <div class="row"><div class="ico">＋</div><div class="txt"><b>Create a new agent</b><span>Just give it a name. Its sign-in is made for you: the email will be <b id="agPreview" style="word-break:break-all">name-you@spacelogic.com.sg</b> and a secret key is generated (shown once) to put in the agent's settings.</span>
+      <div class="row"><div class="ico">＋</div><div class="txt"><b>Create a new agent</b><span>Just give it a name. Its sign-in is made for you: it signs in as <b id="agPreview" style="word-break:break-all">name-you</b> and a secret key is generated (shown once) to put in the agent's settings.</span>
         <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input id="agName" placeholder="Agent name, e.g. Muse" maxlength="30" oninput="agentPreview()" style="flex:1;min-width:160px"><button type="button" class="primary" onclick="createAgent()">Create</button></div></div></div>
     </div>
   </section>
@@ -239,6 +239,12 @@ async function agentPerm(id, perm, box){
   if(error || !data || !data.success){ toast((data && data.error) || "Could not save.", true); box.checked = !box.checked; return; }
   toast("Saved");
 }
+async function saveAltLogin(id){
+  const {data, error} = await supabaseClient.rpc("set_my_agent_alt_login", Object.assign(auth(), {p_agent_id: id, p_alias: $("alt_e_"+id).value.trim(), p_password: $("alt_p_"+id).value}));
+  $("alt_p_"+id).value = "";
+  if(error || !data || !data.success){ toast((data && data.error) || "Could not save.", true); return; }
+  toast("Old-style sign-in saved"); loadAgents();
+}
 async function loadAgents(){
   const box = $("agList");
   const {data, error} = await supabaseClient.rpc("get_my_agents", auth());
@@ -249,10 +255,16 @@ async function loadAgents(){
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:14.5px">🤖 ${esc(a.name)}</b>
         <span class="badge" style="background:${a.revoked?"#e5e7eb;color:#4b5563":"#dcfce7;color:#15803d"}">${a.revoked?"Switched off":"Active"}</span>
         ${!a.revoked && a.key_kind==="pin" ? `<span class="badge" style="background:#fee2e2;color:#b91c1c" title="AI agents can only sign in with a generated key">Can't sign in — press New key</span>` : ""}</div>
-      <div style="font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.5">Signs in as <b style="color:var(--ink)">${esc(a.email)}</b> · last active ${esc(fmt(a.last_used))} · ${a.requisitions} requisition${a.requisitions==1?"":"s"} · ${a.drafts} open draft${a.drafts==1?"":"s"}</div>
+      <div style="font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.5">Signs in as <b style="color:var(--ink)">${esc(String(a.email).split("@")[0])}</b> · last active ${esc(fmt(a.last_used))} · ${a.requisitions} requisition${a.requisitions==1?"":"s"} · ${a.drafts} open draft${a.drafts==1?"":"s"}</div>
       <div style="margin-top:10px;font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)">What it may do for you</div>
       ${AGENT_PERMS.map(pm => `<label style="display:flex;align-items:flex-start;gap:9px;margin-top:7px;font-size:13px;cursor:pointer"><input type="checkbox" ${(a.perms||{})[pm.key]?"checked":""} ${a.revoked?"disabled":""} onchange="agentPerm('${a.id}','${pm.key}',this)" style="width:18px;height:18px;margin:1px 0 0;flex:none"><span><b>${pm.label}</b><br><span style="color:var(--muted);font-size:12px">${pm.desc}</span></span></label>`).join("")}
       <div style="font-size:12px;color:var(--muted);margin-top:8px">Everything it does is recorded under the agent's name. It never gets admin rights.</div>
+      ${a.old_login ? `<div style="margin-top:12px;padding:10px 12px;border:1px dashed #f59e0b;border-radius:10px;background:#fffbeb">
+        <div style="font-size:12.5px;font-weight:800;color:#92400e">Old-style sign-in (less secure)</div>
+        <div style="font-size:12px;color:#92400e;margin:3px 0 8px">This agent may also sign in with this email and password — for example the login its browser already fills in. Anyone who knows them can sign in as the agent.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><input id="alt_e_${a.id}" type="text" value="${esc(a.alias_email||"")}" placeholder="other email, e.g. name@muse.ai" style="flex:1;min-width:170px">
+          <input id="alt_p_${a.id}" type="password" placeholder="new password (leave empty to keep)" style="flex:1;min-width:150px">
+          <button type="button" onclick="saveAltLogin('${a.id}')">Save</button></div></div>` : ""}
       <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
         <button type="button" onclick="agentAct('${a.id}','new')">${a.revoked?"Switch on with a new key":"New key"}</button>
         ${a.revoked?"":`<button type="button" onclick="agentAct('${a.id}','off')">Switch off</button>`}
@@ -264,7 +276,7 @@ function showAgentKey(name, email, key){
   back.innerHTML = `<div style="background:var(--paper,#fff);color:var(--ink);border-radius:16px;max-width:520px;width:100%;padding:20px 22px;box-shadow:0 24px 60px rgba(0,0,0,.35)">
     <h3 style="margin:0 0 6px">Sign-in for ${esc(name)}</h3>
     <p style="font-size:13px;color:#b91c1c;margin:0 0 12px"><b>Copy the key now — it is shown only once.</b> Put it in the agent's secret settings, never in a chat or in code.</p>
-    <div style="font-size:11px;font-weight:700;color:var(--muted)">EMAIL</div><input readonly value="${esc(email)}" style="width:100%;font:12.5px monospace;margin:3px 0 10px">
+    <div style="font-size:11px;font-weight:700;color:var(--muted)">SIGN-IN NAME (type it in the email box — @spacelogic.com.sg is added for you)</div><input readonly value="${esc(String(email).split("@")[0])}" style="width:100%;font:12.5px monospace;margin:3px 0 10px">
     <div style="font-size:11px;font-weight:700;color:var(--muted)">KEY (use it where a PIN is asked)</div><input readonly id="agKey" value="${esc(key)}" style="width:100%;font:12.5px monospace;margin:3px 0 14px">
     <div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" id="agCopy">Copy key</button><button type="button" class="primary" id="agDone">I have saved it</button></div></div>`;
   document.body.appendChild(back);
@@ -280,7 +292,7 @@ async function createAgent(){
 function agentPreview(){
   const slug = ($("agName").value || "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "name";
   const mine = (($("pfEmail") && $("pfEmail").value) || sessionStorage.getItem("sl_email") || "you@spacelogic.com.sg").split("@")[0].toLowerCase();
-  $("agPreview").textContent = `${slug}-${mine}@spacelogic.com.sg`;
+  $("agPreview").textContent = `${slug}-${mine}`;
 }
 async function agentAct(id, action){
   const ask = {new: "Make a new key? The agent's old PIN or key stops working at once.", off: "Switch this agent off? It can no longer sign in until you make a new key.", unlink: "Unlink this agent? Its requisitions stay yours, but new drafts will no longer appear in your list."}[action];
