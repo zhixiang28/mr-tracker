@@ -141,7 +141,7 @@
     .sign-meta{ font-size:10px; }
   }
 </style>
-<script src="session.js"></script>
+<script src="session.js?v=20261201"></script>
 </head>
 <body>
 <div class="wrap">
@@ -161,11 +161,11 @@
   <div class="sheet" id="content"><div class="center-note">Loading...</div></div>
 </div>
 
-<script src="dates.js"></script>
-<script src="notify.js"></script>
-<script src="mrf.js"></script>
-<script src="mrfexport.js"></script>
-<script src="appbar.js"></script>
+<script src="dates.js?v=20261201"></script>
+<script src="notify.js?v=20261201"></script>
+<script src="mrf.js?v=20261201"></script>
+<script src="mrfexport.js?v=20261201"></script>
+<script src="appbar.js?v=20261201"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -312,7 +312,7 @@ function canMark(step, steps){
 }
 async function markStep(token, order){
   const name = sessionStorage.getItem("sl_person_name") || "you";
-  if(!(await AppBar.confirmOnce({title: markWord(order) + "?", text: `This records ${name} and the time on the requisition.`, confirmLabel: markWord(order)}))) return;
+  if(!(await (window.AppBar && AppBar.confirmOnce ? AppBar.confirmOnce : async () => true)({title: markWord(order) + "?", text: `This records ${name} and the time on the requisition.`, confirmLabel: markWord(order)}))) return;
   document.querySelectorAll(".mark-btn").forEach(b=>b.disabled = true);
   const {data, error} = await supabaseClient.rpc("esign_confirm_step_as", {p_token: token, p_step_order: order, p_person_id: myId, p_pin: myPin});
   if(error || !data || !data.success){ document.querySelectorAll(".mark-btn").forEach(b=>b.disabled = false); actionsMsg((data&&data.error)||(error&&error.message)||"Could not save that."); alert((data&&data.error)||(error&&error.message)||"Could not save that."); return; }
