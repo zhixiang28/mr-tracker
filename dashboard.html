@@ -797,7 +797,7 @@ function itemsPreview(r, n){
 }
 async function quickConfirm(token, order, tracking){
   const label = order===2 ? "Mark as ordered" : "Mark as received";
-  if(!confirm(`${label} for ${tracking}? This records you and the time on the requisition.`)) return;
+  if(!(await AppBar.confirmOnce({title: `${label} for ${tracking}?`, text: "This records you and the time on the requisition.", confirmLabel: label}))) return;
   const {data, error} = await supabaseClient.rpc("esign_confirm_step_as", {p_token: token, p_step_order: order, p_person_id: myId, p_pin: myPin});
   if(error || !data || !data.success){ alert((data && data.error) || (error && error.message) || "Could not save that."); return; }
   await loadData();

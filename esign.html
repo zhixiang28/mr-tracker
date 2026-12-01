@@ -329,12 +329,23 @@ function render(){
   }
 }
 
+// on-page confirmation: browser pop-ups can be blocked or auto-closed (for example by AI agents)
+function confirmOnPage(title, text, okLabel){
+  return new Promise(resolve=>{
+    const back = document.createElement("div");
+    back.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;padding:18px;z-index:1300";
+    back.innerHTML = `<div style="background:#fff;color:#111;border-radius:14px;max-width:420px;width:100%;padding:22px 24px;box-shadow:0 24px 60px rgba(0,0,0,.3)"><h3 style="margin:0 0 8px;font-size:17px">${esc(title)}</h3><p style="margin:0;font-size:13.5px;line-height:1.5;color:#475569">${esc(text)}</p><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px"><button type="button" data-a="no">Cancel</button><button type="button" class="primary" data-a="yes">${esc(okLabel)}</button></div></div>`;
+    const done = v=>{ back.remove(); resolve(v); };
+    back.addEventListener("click", e=>{ const a = e.target.getAttribute && e.target.getAttribute("data-a"); if(e.target===back || a==="no") done(false); else if(a==="yes") done(true); });
+    document.body.appendChild(back);
+  });
+}
 function primaryAction(){ if(isBtnStep(activeOrder)) confirmStep(activeOrder); else openModal(activeOrder); }
 async function confirmStep(order){
   const sid = sessionStorage.getItem("sl_person_id"), pin = sessionStorage.getItem("sl_pin"), name = sessionStorage.getItem("sl_person_name") || "you";
   if(!sid || !pin){ location.href = "login.html?redirect=" + encodeURIComponent("esign.html" + location.search); return; }
   const b = BTN[order];
-  if(!confirm(`${b.label}? This records ${name} and the time on the requisition.`)) return;
+  if(!(await confirmOnPage(`${b.label}?`, `This records ${name} and the time on the requisition.`, b.label))) return;
   document.querySelectorAll(".sign-btn, #mSignBar button").forEach(x=>x.disabled = true);
   const {data, error} = await supabaseClient.rpc("esign_confirm_step_as", {p_token: token, p_step_order: order, p_person_id: sid, p_pin: pin});
   document.querySelectorAll(".sign-btn, #mSignBar button").forEach(x=>x.disabled = false);
