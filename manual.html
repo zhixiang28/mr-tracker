@@ -131,6 +131,7 @@
     <h4>Getting Started</h4>
     <ul>
       <li><a href="#workflow">How it works</a></li>
+      <li><a href="#guides">Guides on every page</a></li>
       <li><a href="#signup">Creating an account</a></li>
       <li><a href="#login">Signing in</a></li>
     </ul>
@@ -186,6 +187,15 @@
         <div class="flow-track" id="flowTrack"></div>
         <div class="flow-detail" id="flowDetail"></div>
       </div>
+    </div>
+
+    <div class="sec" id="guides">
+      <h2>Guides on every page</h2>
+      <p>Each main page has a short guide that points at its buttons one by one: the form, the form view, My Drafts, Purchase History, Projects, Analytics, Settings and Admin. The Dashboard has the full quick tour.</p>
+      <ul>
+        <li><b>New accounts</b> see each page's guide automatically the first time they open that page. It is remembered on your account, so it does not come back on another device.</li>
+        <li><b>Any time</b>: open your name menu → <b>Quick tour</b> to replay the guide for the page you are on. Use <b>Next</b> and <b>Back</b>, or <b>Skip</b> to close it.</li>
+      </ul>
     </div>
 
     <div class="sec" id="signup">
@@ -349,7 +359,50 @@
 
     <div class="sec" id="history">
       <h2>Purchase History</h2>
-      <p>Search for an item to see what we paid, which supplier, and when. Tick items to add them to a new requisition. Similar item names are matched automatically; you can combine or separate them. Search looks only at the item name and description.</p>
+      <p>Purchase History shows everything the company has asked to buy before: <b>what it cost, which shop it came from, and when</b>. Use it to check a price before you order, to find the cheapest supplier, or to reorder something in a few taps. Everyone can open it from the top menu → <b>Purchase History</b>.</p>
+      <figure><img src="images/manual-history.png" alt="Purchase History, Items tab" loading="lazy"><figcaption>The Items tab: one row per item, with the last price, the cheapest price paid and a price check</figcaption></figure>
+
+      <h3>Finding an item</h3>
+      <ul>
+        <li><b>Search</b>: type part of the item name or description, for example “screw”, “HDMI” or “ABS grey”. Short words find more than long ones.</li>
+        <li><b>Supplier</b> and <b>period</b>: show only one shop, or only the last 90 days, 6 months or 12 months.</li>
+        <li><b>Sort</b>: most recent, most bought, highest total spend, biggest price gap, or name A–Z.</li>
+        <li><b>Include not yet purchased</b>: ticked, it also shows items on requisitions still waiting for approval or ordering. Untick it to see only items that were actually bought. Withdrawn and declined requisitions are never counted.</li>
+      </ul>
+
+      <h3>What each row tells you</h3>
+      <ul>
+        <li><b>Last bought</b> and <b>Last price</b>: the most recent time it was requested, the price per unit and the shop.</li>
+        <li><b>Cheapest paid</b>: the lowest price per unit ever paid, and at which shop.</li>
+        <li><b>Price check</b>: <span style="white-space:nowrap">“Best price”</span> means the last purchase was the cheapest. <span style="white-space:nowrap">“+11% vs cheapest”</span> means the last price was 11% higher than the cheapest one, so it may be worth asking or switching shop.</li>
+        <li><b>Bought 2×</b>: how many times it has been requested.</li>
+      </ul>
+      <p>Tap a row to open the details:</p>
+      <ul>
+        <li><b>Every purchase</b>: each time it was bought, with the date, the requisition (tap to open it), shop, quantity, unit price, delivery, project and who asked.</li>
+        <li><b>Price by supplier</b>: for each shop, how many times we bought there and the average, last and lowest price, cheapest shop first, plus a small price-trend line.</li>
+        <li><b>Open last product link</b> or <b>Open best-price link</b> takes you straight to the shop's page.</li>
+      </ul>
+      <figure><img src="images/manual-history-detail.png" alt="An item opened in Purchase History" loading="lazy"><figcaption>Tap an item to see every purchase, the price at each shop, and items that may be the same</figcaption></figure>
+
+      <h3>Reordering</h3>
+      <p>Press <b>Add to requisition</b> on a row, or tick several items and press <b>Add to a new requisition</b>. A new form opens with the item name, description, last price and product link already filled in. Check the quantity and price, then submit as usual.</p>
+      <p>You also get this while filling in a form: start typing an item name in the materials table and a <b>Bought before</b> list appears. Pick one to fill in the last price and link.</p>
+
+      <h3>Same item, different names</h3>
+      <p>People type the same thing in different ways (“LED Panel Light 60W” and “LED panel 60W”). Similar names are grouped automatically. When the tracker is not sure, the row says <b>possible duplicate</b> and the details show <b>Could be the same item?</b>:</p>
+      <ul>
+        <li><b>Yes, combine</b> treats them as one item from then on, so prices and counts are added together.</li>
+        <li>To combine items yourself, tick them and press <b>Combine as one item</b>.</li>
+        <li>The details list the <b>names people used for this item</b>. If one was grouped by mistake, press <b>Not the same</b> next to it to keep it separate.</li>
+        <li>Tick <b>Possible duplicates</b> above the list to see only items that may need combining.</li>
+      </ul>
+      <p>Combining and separating is shared, so everyone sees the same grouping.</p>
+
+      <h3>Suppliers tab</h3>
+      <p>The <b>Suppliers</b> tab lists every shop we have bought from, with the number of different items, the number of purchases, the total spend (and its share of all spending) and when it was last used. Tap a shop to see what was bought there.</p>
+      <figure><img src="images/manual-history-suppliers.png" alt="Purchase History, Suppliers tab" loading="lazy"><figcaption>The Suppliers tab: where the money goes</figcaption></figure>
+      <div class="callout"><b>Good to know:</b> the shop is worked out from each item's <b>product link</b>, so add a link when you fill in a requisition. Items without a link show as “(no link)”. Prices are per unit, as typed on the requisition (already converted to SGD if another currency was used). <b>Export CSV</b> downloads the list you are looking at. On a phone, Purchase History shows prices; switch to the full version for the Suppliers tab and exporting.</div>
     </div>
 
     <div class="sec" id="analytics">

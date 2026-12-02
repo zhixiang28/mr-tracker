@@ -194,7 +194,7 @@
     render();
     loadAccess();
     if(state.opts.fullOnly) desktopOnly();
-    if(state.opts.notice !== false){ firstRun(); if(isAdminCached()) setTimeout(checkVerifications, 900); }
+    firstRun(); if(state.opts.notice !== false && isAdminCached()) setTimeout(checkVerifications, 900);
     if(state.opts.client && state.opts.assistant !== false){
       const boot = ()=>{ try{ window.Assistant && window.Assistant.mount(state.opts.client); }catch(_){} };
       if(window.Assistant) boot();
@@ -207,7 +207,7 @@
       document.getElementById("abMenu").classList.remove("open");
       if(act==="logout") logout();
       else if(act==="whatsnew") showNotice(true);
-      else if(act==="tour") runTour();
+      else if(act==="tour"){ pageTourStarted = false; runTour(); }
       else if(act==="refresh" && o.onRefresh) o.onRefresh();
       else if(act==="settings") go("settings.html", o.newTab);
       else if(act==="getapp") showApp();
@@ -221,9 +221,12 @@
     }
   }
   /* ---- one-time "What's new" notice (remembered per browser; bump the id to show a new one) ---- */
-  const VERSION = "2026.12.01";
-  const NOTICE_ID = "upgrade-2026-12a";
+  const VERSION = "2026.12.02";
+  const NOTICE_ID = "upgrade-2026-12b";
   const NOTICE = [
+    ["New: a guide on every page", "Not sure what a page does? Open your name menu → Quick tour and it walks you through the page you are on, step by step. New colleagues see it automatically the first time they open each page."],
+    ["Only Procurement marks orders", "Mark as ordered is now for people with the Procurement role only. Everyone else sees “Waiting for Procurement”, and Procurement sees every requisition waiting to be ordered under Needs action."],
+    ["Manual on your phone", "The User Manual has a Contents button and a search box on phones, and a new step-by-step Purchase History guide."],
     ["New: your own AI agent", "Open Settings → AI agents and give your agent a name — its sign-in is made for you (name-youremail plus a secret key, shown once). Requisitions it submits are yours, and drafts it starts appear in your My Drafts."],
     ["You choose what it may do", "Tick each permission separately: see your requisitions, submit, withdraw ones it sent, mark received, mark ordered, approve, and sign with your saved signature. It can only do what you could do yourself, and you can make a new key or switch it off any time."],
     ["Your agent sees the right buttons", "When your agent signs in, it gets only the buttons you allowed (Withdraw, Mark as received, Mark as ordered, Approve for you), on the form and as one-tap cards on its dashboard."],
@@ -264,11 +267,36 @@
   }
 
   /* ---- quick tour: shown once to a brand-new account (flag set at sign-up), or any time from the name menu ---- */
+  const pageName = () => (location.pathname.split("/").pop() || "index.html").replace(/\.html$/, "") || "index";
+  const PAGE_GUIDES = ["index","view","drafts","items","projects","analytics","settings","admin"];   // pages with their own guide in tour.js
+  function withTour(fn){ if(window.Tour) fn(); else { const sc = document.createElement("script"); sc.src = "tour.js?v=" + VERSION; sc.onload = fn; document.head.appendChild(sc); } }
   function runTour(){
-    // the tour points at Dashboard controls, so run it there
+    const pg = pageName();
+    if(PAGE_GUIDES.includes(pg)){ runPageTour(pg); return; }                     // this page has its own short guide
+    // the main tour points at Dashboard controls, so run it there
     if(state.opts.active !== "dashboard"){ location.href = "dashboard.html?tour=1"; return; }
-    const go = ()=>{ setTimeout(()=>{ try{ window.Tour && window.Tour.start({onClose: markTourSeen}); }catch(_){} }, 700); };
-    if(window.Tour) go(); else { const sc = document.createElement("script"); sc.src = "tour.js"; sc.onload = go; document.head.appendChild(sc); }
+    withTour(()=>{ setTimeout(()=>{ try{ window.Tour && window.Tour.start({onClose: markTourSeen}); }catch(_){} }, 700); });
+  }
+  let pageTourStarted = false;
+  function runPageTour(pg){
+    if(pageTourStarted) return; pageTourStarted = true;               // a page that sets up the bar twice still gets one guide
+    withTour(()=>{ setTimeout(()=>{ try{
+      const gate = document.getElementById("abDesk");                            // phone, desktop-only page: the "Use full version" screen is showing
+      if(gate) return;                                                            // not now: the guide shows once they open the full version
+      const lock = document.getElementById("loginCard");                         // Admin: wait until the page is unlocked
+      if(pg === "admin" && lock && getComputedStyle(lock).display !== "none"){
+        let waited = 0; const iv = setInterval(()=>{ waited++;
+          if(getComputedStyle(lock).display === "none"){ clearInterval(iv); window.Tour && window.Tour.start({page: pg, onClose: ()=>markPageSeen(pg)}); }
+          else if(waited > 1200) clearInterval(iv); }, 1000);
+        return;
+      }
+      window.Tour && window.Tour.start({page: pg, onClose: ()=>markPageSeen(pg)}); }catch(_){} }, 1200); });
+  }
+  function markPageSeen(pg){
+    try{
+      const id = sessionStorage.getItem("sl_person_id"), pin = sessionStorage.getItem("sl_pin");
+      if(id && pin && state.opts.client) state.opts.client.rpc("mark_page_tour_seen", {p_person_id:id, p_pin:pin, p_page:pg}).then(()=>{});
+    }catch(_){}
   }
   // the tour is remembered on the account, so everyone gets it once the first time they reach the Dashboard (on any device)
   function markTourSeen(){
@@ -283,14 +311,25 @@
         history.replaceState(null, "", location.pathname); runTour(); return;
       }
       const pid = sessionStorage.getItem("sl_person_id");
-      if(pid && state.opts.active === "dashboard" && state.opts.client){
+      if(pid && state.opts.active === "dashboard" && pageName() === "dashboard" && state.opts.client){
         const {data} = await state.opts.client.rpc("has_seen_tour", {p_person_id: pid});
         if(data === false){
           try{ localStorage.setItem("sl_notice_seen", NOTICE_ID); }catch(_){}   // a first-time visitor doesn't need the "what's new" list
           runTour(); return;
         }
       }
+      // other pages: a new account sees each page's short guide once (existing accounts and AI agents are marked as done)
+      const pg = pageName(), ppin = sessionStorage.getItem("sl_pin");
+      if(pid && ppin && state.opts.client && PAGE_GUIDES.includes(pg)){
+        const {data: t} = await state.opts.client.rpc("get_page_tours", {p_person_id: pid, p_pin: ppin});
+        const seen = (t && t.success && t.seen) || ["*"];
+        if(!seen.includes("*") && !seen.includes(pg)){
+          try{ localStorage.setItem("sl_notice_seen", NOTICE_ID); }catch(_){}
+          runPageTour(pg); return;
+        }
+      }
     }catch(_){}
+    if(state.opts.notice === false) return;          // this page asked for no "what's new" / security pop-ups
     showNotice();
     setTimeout(securityPrompt, 1500);
   }
