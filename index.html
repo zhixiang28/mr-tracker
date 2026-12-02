@@ -488,7 +488,7 @@
     html.ui-simple .add-row{ width:100%; padding:12px; }
   }
 </style>
-<script src="session.js?v=20261202c"></script>
+<script src="session.js?v=20261202d"></script>
 </head>
 <body>
 <script>
@@ -672,16 +672,16 @@
   </div>
 </div>
 
-<script src="dates.js?v=20261202c"></script>
-<script src="notify.js?v=20261202c"></script>
-<script src="mrf.js?v=20261202c"></script>
-<script src="mrfexport.js?v=20261202c"></script>
-<script src="draftshare.js?v=20261202c"></script>
-<script src="notifysetup.js?v=20261202c"></script>
-<script src="appbar.js?v=20261202c"></script>
-<script src="supplier.js?v=20261202c"></script>
-<script src="itemmatch.js?v=20261202c"></script>
-<script src="history.js?v=20261202c"></script>
+<script src="dates.js?v=20261202d"></script>
+<script src="notify.js?v=20261202d"></script>
+<script src="mrf.js?v=20261202d"></script>
+<script src="mrfexport.js?v=20261202d"></script>
+<script src="draftshare.js?v=20261202d"></script>
+<script src="notifysetup.js?v=20261202d"></script>
+<script src="appbar.js?v=20261202d"></script>
+<script src="supplier.js?v=20261202d"></script>
+<script src="itemmatch.js?v=20261202d"></script>
+<script src="history.js?v=20261202d"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -1006,7 +1006,8 @@ async function draftConflict(res){
 }
 function paintDraftInfo(){
   const el = document.getElementById("draftInfo"); if(!el) return;
-  el.textContent = !currentDraftId ? "" : !draftIsOwner ? `Shared with you by ${draftOwnerName} — you can edit it.` : draftShared.length ? `Shared with ${draftShared.map(p=>p.name).join(", ")}` : "";
+  const others = draftShared.filter(p => p.id !== requesterId);              // a draft your AI agent started also lists you
+  el.textContent = !currentDraftId ? "" : !draftIsOwner ? `Shared with you by ${draftOwnerName} — you can edit it.` : others.length ? `Shared with ${others.map(p=>p.name).join(", ")}` : "";
 }
 async function shareDraft(){
   if(editRequisitionId || adminEditId){ setStatus("Only a new requisition can be shared as a draft."); return; }
@@ -1016,7 +1017,7 @@ async function shareDraft(){
     await saveForm(); if(!currentDraftId) return;
   }
   DraftShare.open({client: supabaseClient, personId: requesterId, pin: requesterPin, draftId: currentDraftId, current: draftShared,
-    onSaved: list => { draftShared = list; paintDraftInfo(); startDraftPoll(); setStatus(list.length ? `Shared with ${list.map(p=>p.name).join(", ")}.` : "Not shared with anyone."); }});
+    onSaved: list => { draftShared = list; paintDraftInfo(); startDraftPoll(); const o = list.filter(p => p.id !== requesterId); setStatus(o.length ? `Shared with ${o.map(p=>p.name).join(", ")}.` : "Not shared with anyone."); }});
 }
 // while a shared draft is open, pick up other people's edits (only when you have nothing unsaved)
 let _draftPoll = null;

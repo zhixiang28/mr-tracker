@@ -39,7 +39,7 @@
     .card .acts{ display:flex; } .card .acts > *{ flex:1; padding:10px 12px; text-align:center; }
   }
 </style>
-<script src="session.js?v=20261202c"></script>
+<script src="session.js?v=20261202d"></script>
 </head>
 <body>
 <div class="wrap">
@@ -53,12 +53,12 @@
   </div>
   <div id="msg" class="msg"></div>
   <div id="list" class="list"><div class="empty">Loading…</div></div>
-  <div class="note">A draft disappears from this list once you send it for approval.</div>
+  <div class="note">A draft disappears from this list once you send it for approval. Drafts are deleted automatically <b>3 months</b> after they were last saved. Open and save one to keep it longer.</div>
 </div>
 
-<script src="dates.js?v=20261202c"></script>
-<script src="draftshare.js?v=20261202c"></script>
-<script src="appbar.js?v=20261202c"></script>
+<script src="dates.js?v=20261202d"></script>
+<script src="draftshare.js?v=20261202d"></script>
+<script src="appbar.js?v=20261202d"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
 const SUPABASE_URL = "https://ogxuwchojexznsxvvdhi.supabase.co";
@@ -84,11 +84,17 @@ async function load(){
   el.innerHTML = drafts.map(d => {
     const h = d.header || {}, n = Number(d.item_count || 0), mine = d.is_owner !== false;
     const bits = [`<b>${n}</b> item${n===1?"":"s"}`, n ? money(d.total) : "", h.projectLocation ? esc(h.projectLocation) : ""].filter(Boolean).join(" · ");
-    const who = !mine ? `<span class="tag">Shared by ${esc(d.owner_name||"a colleague")}</span>` : (d.shared_with||[]).length ? `<span class="tag mine">Shared with ${esc(d.shared_with.map(p=>p.name).join(", "))}</span>` : "";
+    const others = (d.shared_with||[]).filter(p => p.id !== myId);            // a draft your AI agent started also lists you: leave yourself out
+    const agentName = d.by_agent ? String(d.owner_name||"").replace(/^.*\(AI Agent: (.*)\)$/, "$1") : "";
+    const who = (agentName && mine ? `<span class="tag">🤖 Started by ${esc(agentName)}, your AI agent</span> ` : "")
+      + (!mine ? `<span class="tag">Shared by ${esc(d.owner_name||"a colleague")}</span>` : others.length ? `<span class="tag mine">Shared with ${esc(others.map(p=>p.name).join(", "))}</span>` : "");
     const edited = d.updated_by_name ? ` by ${esc(d.updated_by_name)}` : "";
+    const gone = new Date(d.updated_at); gone.setMonth(gone.getMonth() + 3);           // deleted 3 months after the last save
+    const daysLeft = Math.ceil((gone - Date.now()) / 86400000);
+    const expiry = daysLeft <= 14 ? `<br><span style="color:#b45309;font-weight:700">⚠ Deleted ${daysLeft <= 1 ? "tomorrow" : "in " + daysLeft + " days"} unless you open and save it</span>` : "";
     return `<div class="card" data-id="${esc(d.id)}">
       <div><div class="t">${esc(d.label || h.projectName || "Untitled draft")} ${who}</div>
-        <div class="m">${bits}<br>Last saved ${esc(when(d.updated_at))}${edited}</div></div>
+        <div class="m">${bits}<br>Last saved ${esc(when(d.updated_at))}${edited}${expiry}</div></div>
       <div class="acts"><a class="btn primary" href="index.html?draftId=${encodeURIComponent(d.id)}">Continue</a>
         ${mine ? `<button type="button" data-share="${esc(d.id)}">Share</button><button type="button" class="danger" data-del="${esc(d.id)}">Delete</button>`
                : `<button type="button" data-leave="${esc(d.id)}" title="Take this draft off your list">Remove</button>`}</div>
