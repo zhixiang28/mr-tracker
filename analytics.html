@@ -94,10 +94,22 @@
   #tip .tv{ font-weight:700; font-size:13px; }
   #tip .tl{ color:var(--ink2); margin-top:1px; }
 
+  .fcbar{ fill:transparent; stroke:var(--series-1); stroke-width:1.5; stroke-dasharray:4 3; }
+  .legend .k-fc{ width:10px; height:10px; border-radius:2px; border:1.5px dashed var(--series-1); box-sizing:border-box; }
+  .hrow.click{ cursor:pointer; } .hrow.click:hover .name{ color:var(--accent); text-decoration:underline; }
+  .filters select, .filters input[type=date]{ font:inherit; font-size:12.5px; padding:7px 10px; border:1px solid var(--line); border-radius:8px; background:var(--surface); color:var(--ink); max-width:200px; }
+  .filters{ position:sticky; top:0; z-index:5; background:var(--page); padding:8px 0; }
+  .grid > .card, .kpis > .tile{ min-width:0; }
+  .card table.plain, .card table.data{ display:block; overflow-x:auto; }
+  @media (max-width:980px){ .grid{ grid-template-columns:minmax(0,1fr); } .filters select{ max-width:46vw; } }
+  .foot{ font-size:11.5px; color:var(--muted); margin-top:16px; line-height:1.5; }
+  .kpis{ grid-template-columns:1.5fr repeat(5, 1fr); }
+  .tile .val{ font-size:22px; white-space:nowrap; } .tile.hero .val{ font-size:34px; letter-spacing:-1px; }
+  @media (max-width:1180px){ .kpis{ grid-template-columns:repeat(3, 1fr); } .tile.hero{ grid-column:1 / -1; } }
   @media (max-width:980px){ .kpis{ grid-template-columns:1fr 1fr; } .tile.hero{ grid-column:1 / -1; } .grid{ grid-template-columns:1fr; } }
   @media (max-width:520px){ .hrow{ grid-template-columns:90px 1fr; } .tile.hero .val{ font-size:40px; } }
 </style>
-<script src="session.js?v=20261202d"></script>
+<script src="session.js?v=20261202e"></script>
 </head>
 <body>
 <div class="wrap">
@@ -108,43 +120,54 @@
       <div class="sub" id="scopeNote">Spending, approval speed and price insights</div>
     </div>
     <div class="btns">
-      <select id="range" onchange="draw()" aria-label="Period">
-        <option value="30">Last 30 days</option>
-        <option value="90">Last 90 days</option>
-        <option value="365" selected>Last 12 months</option>
-        <option value="all">All time</option>
-      </select>
+      <button type="button" onclick="exportCsv()" title="Download the requisitions in this view as a CSV file">Export CSV</button>
     </div>
   </div>
-
+  <div class="filters" id="filters" style="display:none">
+    <select id="range" aria-label="Period" onchange="onRange()">
+      <option value="30">Last 30 days</option>
+      <option value="90">Last 90 days</option>
+      <option value="365" selected>Last 12 months</option>
+      <option value="month">This month</option>
+      <option value="quarter">This quarter</option>
+      <option value="year">This year</option>
+      <option value="all">All time</option>
+      <option value="custom">Custom dates…</option>
+    </select>
+    <span id="customWrap" style="display:none"><input type="date" id="dFrom" aria-label="From" onchange="draw()"> – <input type="date" id="dTo" aria-label="To" onchange="draw()"></span>
+    <select id="fProj" aria-label="Project" onchange="draw()"><option value="">All projects</option></select>
+    <select id="fSup" aria-label="Supplier" onchange="draw()"><option value="">All suppliers</option></select>
+    <select id="fReq" aria-label="Requester" onchange="draw()"><option value="">All requesters</option></select>
+    <button type="button" id="fClear" onclick="clearFilters()" style="display:none">Clear filters ✕</button>
+    <span class="count" id="fCount"></span>
+  </div>
   <div id="msg" class="empty" style="display:none"></div>
   <div id="content" style="display:none">
     <div class="kpis" id="kpis"></div>
     <div class="grid">
       <div class="card wide"><h2 id="t-spend">Value over time</h2><div class="sub" id="s-spend"></div><div class="legend" id="lg-spend"></div><div id="c-spend"></div><details><summary>View as table</summary><div id="d-spend"></div></details></div>
-
-      <div class="card"><h2>Approval funnel</h2><div class="sub">How many requisitions reached each stage, and what share of those submitted that is</div><div id="c-funnel"></div><details><summary>View as table</summary><div id="d-funnel"></div></details></div>
-      <div class="card"><h2>Time per approval step</h2><div class="sub" id="s-time">Average hours or days from the previous step — the slowest step is highlighted</div><div id="c-time"></div><details><summary>View as table (average, median, 90th percentile)</summary><div id="d-time"></div></details></div>
-
+      <div class="card"><h2>Approval funnel</h2><div class="sub">How many requisitions reached each step, and what share of those submitted that is</div><div id="c-funnel"></div><details><summary>View as table</summary><div id="d-funnel"></div></details></div>
+      <div class="card"><h2>Time per step</h2><div class="sub" id="s-time">Average time each step takes; the slowest step is highlighted</div><div id="c-time"></div><details><summary>View as table (average, median, 90th percentile)</summary><div id="d-time"></div></details></div>
+      <div class="card"><h2>Workload now</h2><div class="sub">Who open requisitions are waiting on, and the oldest wait</div><div id="c-load"></div></div>
+      <div class="card"><h2>Speed by person</h2><div class="sub">How long each person takes to act on their step (median), in this period</div><div id="c-speed"></div></div>
       <div class="card"><h2>Value by project</h2><div class="sub" id="s-proj"></div><div id="c-proj"></div><details><summary>View as table</summary><div id="d-proj"></div></details></div>
       <div class="card"><h2>Value by supplier</h2><div class="sub" id="s-sup"></div><div id="c-sup"></div><details><summary>View as table</summary><div id="d-sup"></div></details></div>
-
       <div class="card"><h2>Savings opportunity by item</h2><div class="sub" id="s-save">What the extra paid over the lowest price ever paid for the same item adds up to</div><div id="c-save"></div><details><summary>View as table</summary><div id="d-save"></div></details></div>
       <div class="card"><h2>Price movers</h2><div class="sub">Items bought more than once: first price paid versus latest</div><div id="c-move"></div></div>
-
-      <div class="card"><h2>Open requisitions by waiting time</h2><div class="sub">Days since the last sign-off (or since submission)</div><div id="c-age"></div><details><summary>View as table</summary><div id="d-age"></div></details></div>
+      <div class="card"><h2>Open requisitions by waiting time</h2><div class="sub">Days since the last step was done (or since submission)</div><div id="c-age"></div><details><summary>View as table</summary><div id="d-age"></div></details></div>
       <div class="card"><h2>Waiting the longest</h2><div class="sub">Open requisitions that have been sitting at their current step longest</div><div id="c-wait"></div></div>
-
-      <div class="card wide" id="card-req"><h2>Requisitions by requester</h2><div class="sub">Number of requisitions and their total value</div><div id="c-req"></div><details><summary>View as table</summary><div id="d-req"></div></details></div>
+      <div class="card"><h2>When requisitions come in</h2><div class="sub">Number of requisitions submitted on each day of the week</div><div id="c-dow"></div></div>
+      <div class="card" id="card-req"><h2>Requisitions by requester</h2><div class="sub" id="s-req">Number of requisitions and their total value</div><div id="c-req"></div><details><summary>View as table</summary><div id="d-req"></div></details></div>
     </div>
+    <div class="foot" id="foot"></div>
   </div>
 </div>
 <div id="tip" role="tooltip"></div>
 
-<script src="dates.js?v=20261202d"></script>
-<script src="appbar.js?v=20261202d"></script>
-<script src="supplier.js?v=20261202d"></script>
-<script src="itemmatch.js?v=20261202d"></script>
+<script src="dates.js?v=20261202e"></script>
+<script src="appbar.js?v=20261202e"></script>
+<script src="supplier.js?v=20261202e"></script>
+<script src="itemmatch.js?v=20261202e"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
 const SUPABASE_URL = "https://ogxuwchojexznsxvvdhi.supabase.co";
@@ -159,8 +182,6 @@ if(!myId || !myPin){ window.location.href = "login.html?redirect=analytics.html"
 
 let ALL = [], IS_ADMIN = false, RES = null;
 
-const STAGES = ["Submitted","Manager Approved","Procurement Approved","Purchased","Received","Declined","Withdrawn"];
-const STEP_NAMES = ["Manager","Procurement","Purchase","Received"];
 const LIVE_EXCLUDED = ["Declined","Withdrawn"];
 
 const money = n => "$ " + Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2, maximumFractionDigits:2});
@@ -215,12 +236,14 @@ function hbars(el, rows, opts={}){
     const num = document.createElement("span"); num.className="num"; num.textContent=r.text;
     track.append(bar,num); row.append(name,track); wrap.appendChild(row);
     bindTip(row, r.text, r.tip || r.label);
+    if(r.onClick){ row.classList.add("click"); row.setAttribute("role","button"); row.addEventListener("click", r.onClick); row.addEventListener("keydown", e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); r.onClick(); } }); }
   });
   el.appendChild(wrap);
 }
 
 // Column chart (svg). rows: [{label, value}]
-function columns(el, rows, fmtTick, ma){
+function columns(el, rows, fmtTick, ma, fmtVal, fmtPeak){
+  fmtVal = fmtVal || money; fmtPeak = fmtPeak || (v=>"$ "+compact(v));
   clear(el);
   if(!rows.length || rows.every(r=>!r.value)){ emptyNote(el); return; }
   const W=720, H=250, m={l:46,r:8,t:14,b:30};
@@ -229,7 +252,7 @@ function columns(el, rows, fmtTick, ma){
   const step = niceStep(max/4), top = Math.ceil(max/step)*step || step;
   const NS="http://www.w3.org/2000/svg";
   const svg = document.createElementNS(NS,"svg"); svg.setAttribute("viewBox",`0 0 ${W} ${H}`); svg.setAttribute("width","100%"); svg.setAttribute("role","img");
-  svg.setAttribute("aria-label", "Column chart: " + rows.map(r=>`${r.label} ${money(r.value)}`).join(", "));
+  svg.setAttribute("aria-label", "Column chart: " + rows.map(r=>`${r.label} ${fmtVal(r.value)}`).join(", "));
   const y = v => m.t + ih - (v/top)*ih;
   for(let v=0; v<=top+1e-9; v+=step){
     const ln = document.createElementNS(NS,"line"); ln.setAttribute("x1",m.l); ln.setAttribute("x2",W-m.r); ln.setAttribute("y1",y(v)); ln.setAttribute("y2",y(v));
@@ -237,16 +260,17 @@ function columns(el, rows, fmtTick, ma){
     const t = document.createElementNS(NS,"text"); t.setAttribute("x",m.l-8); t.setAttribute("y",y(v)+4); t.setAttribute("text-anchor","end"); t.setAttribute("class","tick"); t.textContent=fmtTick(v); svg.appendChild(t);
   }
   const slot = iw/rows.length, bw = Math.min(24, slot*0.62);
-  const maxIdx = rows.findIndex(r=>r.value===max);
+  const realMax = Math.max(...rows.filter(r=>!r.forecast).map(r=>r.value));
+  const maxIdx = rows.findIndex(r=>!r.forecast && r.value===realMax);
   const every = Math.ceil(rows.length/ Math.max(1, Math.floor(iw/46)));
   rows.forEach((r,i)=>{
     const cx = m.l + slot*i + slot/2, x = cx-bw/2, h = (r.value/top)*ih, yy = m.t+ih-h;
     if(r.value>0){
       const rad=Math.min(4,h);
-      const path = document.createElementNS(NS,"path"); path.setAttribute("class","colbar");
+      const path = document.createElementNS(NS,"path"); path.setAttribute("class", r.forecast ? "fcbar" : "colbar");
       path.setAttribute("d",`M${x},${m.t+ih} V${yy+rad} Q${x},${yy} ${x+rad},${yy} H${x+bw-rad} Q${x+bw},${yy} ${x+bw},${yy+rad} V${m.t+ih} Z`);
       const hit = document.createElementNS(NS,"rect"); hit.setAttribute("class","colhit"); hit.setAttribute("x",m.l+slot*i); hit.setAttribute("y",m.t); hit.setAttribute("width",slot); hit.setAttribute("height",ih); hit.setAttribute("tabindex","0");
-      bindTip(hit, money(r.value), r.label + (r.sub ? " · "+r.sub : ""));
+      bindTip(hit, (r.forecast ? "≈ " : "") + fmtVal(r.value), (r.forecast ? "Forecast" : r.label) + (r.sub ? " · "+r.sub : ""));
       svg.appendChild(hit); svg.appendChild(path);
     }
     if(i%every===0 || i===rows.length-1){
@@ -264,7 +288,7 @@ function columns(el, rows, fmtTick, ma){
   }
   // one direct label: the peak
   const pk = rows[maxIdx], pcx = m.l+slot*maxIdx+slot/2, pyy = m.t+ih-(pk.value/top)*ih;
-  const lab = document.createElementNS(NS,"text"); lab.setAttribute("x",Math.min(Math.max(pcx,m.l+30),W-m.r-30)); lab.setAttribute("y",pyy-6); lab.setAttribute("text-anchor","middle"); lab.setAttribute("class","vlabel"); lab.textContent = "$ "+compact(pk.value);
+  const lab = document.createElementNS(NS,"text"); lab.setAttribute("x",Math.min(Math.max(pcx,m.l+30),W-m.r-30)); lab.setAttribute("y",pyy-6); lab.setAttribute("text-anchor","middle"); lab.setAttribute("class","vlabel"); lab.textContent = fmtPeak(pk.value);
   svg.appendChild(lab);
   el.appendChild(svg);
 }
@@ -285,7 +309,9 @@ function dataTable(el, headers, rows){
 /* ---------- data ---------- */
 const DAY = 86400000;
 const OPEN = ["Submitted","Manager Approved","Procurement Approved","Purchased"];
-const FUNNEL = ["Submitted","Manager approved","Procurement approved","Purchased","Received"];
+const FUNNEL = ["Submitted","Manager approved","Ordered","Received"];
+const STEP_LABELS = ["Manager approval","Ordering (Procurement)","Receiving"];
+const STATUS_LABEL = s => s==="Purchased" ? "Ordered" : s==="Procurement Approved" ? "Manager Approved" : s;   // 3 steps only
 
 async function load(){
   const msg = document.getElementById("msg");
@@ -294,40 +320,89 @@ async function load(){
     msg.style.display="block"; msg.textContent = (data&&data.error) || (error&&error.message) || "Could not load data.";
     return;
   }
-  IS_ADMIN = !!(data.view_all !== undefined ? data.view_all : data.is_admin);   // admins see every requisition; everyone else sees only the ones they submitted or are asked to sign
+  IS_ADMIN = !!(data.view_all !== undefined ? data.view_all : data.is_admin);   // people who can see every requisition; everyone else sees the ones they are involved in
   ALL = data.requisitions || [];
   let aliases = [];
   try{ const ar = await supabaseClient.rpc("list_item_aliases", {p_person_id: myId, p_pin: myPin}); if(ar.data && ar.data.success) aliases = ar.data.aliases || []; }catch(_){}
   RES = ItemMatch.resolver(ALL.flatMap(r=>(r.requisition_items||[]).map(it=>it.name)), aliases);
+  fillFilters();
+  document.getElementById("filters").style.display="flex";
   document.getElementById("content").style.display="block";
   draw();
 }
 
-const stepTime = (r, order) => { const s=(r.approval_steps||[]).find(x=>x.step_order===order && x.status==="Signed" && x.signed_at); return s ? new Date(s.signed_at) : null; };
+/* ---------- the steps of a requisition, on the current 3-step flow and the older 4-step one ----------
+   3 steps: 1 manager signs, 2 Procurement marks ordered, 3 marked received.
+   4 steps (older): 1 manager, 2 procurement approval, 3 purchase (= ordered), 4 received. */
+function flow(r){
+  const steps = (r.approval_steps||[]).slice().sort((a,b)=>a.step_order-b.step_order);
+  const legacy = steps.length >= 4;
+  const at = o => { const s = steps.find(x=>x.step_order===o); return s && s.status==="Signed" && s.signed_at ? {t:new Date(s.signed_at), who:s.assigned_person_name||"", agent:/\(AI Agent:/.test(s.assigned_person_name||"")} : null; };
+  const approved = at(1), ordered = at(legacy ? 3 : 2), received = at(legacy ? 4 : 3);
+  const submitted = r.created_at ? new Date(r.created_at) : null;
+  const level = received ? 3 : ordered ? 2 : approved ? 1 : 0;
+  const pending = steps.find(s=>s.status!=="Signed");
+  let stage = "—", stepIdx = -1;
+  if(pending){ const o = pending.step_order; stepIdx = o===1 ? 0 : (legacy ? (o===4 ? 2 : 1) : (o===2 ? 1 : 2)); stage = STEP_LABELS[stepIdx]; }
+  const waitingOn = !pending ? "" : pending.assigned_person_name ? pending.assigned_person_name : stepIdx===1 ? "Procurement" : stepIdx===2 ? (r.request_by || "Requester") : "Not picked yet";
+  return {submitted, approved, ordered, received, level, pending, stage, stepIdx, waitingOn, legacy};
+}
+
 const median = a => { if(!a.length) return null; const b=a.slice().sort((x,y)=>x-y), m=Math.floor(b.length/2); return b.length%2 ? b[m] : (b[m-1]+b[m])/2; };
 const pct = (a,q) => { if(!a.length) return null; const b=a.slice().sort((x,y)=>x-y), i=(b.length-1)*q, lo=Math.floor(i), hi=Math.ceil(i); return b[lo]+(b[hi]-b[lo])*(i-lo); };   // linear interpolation
 const mean = a => a.length ? a.reduce((x,y)=>x+y,0)/a.length : null;
-const daysWord = n => n===1 ? "1 day" : n+" days";
 const reqTotal = r => Number(r.grand_total||0);
+const hrs = (a,b) => (a && b) ? (a.t - (b.t || b)) / 3600000 : null;
+const suppliersOf = r => [...new Set((r.requisition_items||[]).map(it=>supplierOf(it.link).name))];
 
+/* ---------- filters ---------- */
+function fillFilters(){
+  const opt = (sel, values) => { const el = document.getElementById(sel), keep = el.value; values.sort((a,b)=>a.localeCompare(b)).forEach(v=>{ const o=document.createElement("option"); o.value=v; o.textContent=v; el.appendChild(o); }); el.value = keep; };
+  opt("fProj", [...new Set(ALL.map(r=>r.project_name||"(no project)"))]);
+  opt("fSup", [...new Set(ALL.flatMap(suppliersOf))]);
+  opt("fReq", [...new Set(ALL.map(r=>r.request_by||"(unknown)"))]);
+  document.getElementById("fReq").style.display = IS_ADMIN ? "" : "none";
+}
+function onRange(){ document.getElementById("customWrap").style.display = document.getElementById("range").value==="custom" ? "" : "none"; draw(); }
+function clearFilters(){ ["fProj","fSup","fReq"].forEach(id=>document.getElementById(id).value=""); draw(); }
+function setFilter(id, v){ const el = document.getElementById(id); if(![...el.options].some(o=>o.value===v)) return; el.value = el.value===v ? "" : v; draw(); window.scrollTo({top:0, behavior:"smooth"}); }
 function rangeInfo(){
-  const v = document.getElementById("range").value;
-  if(v==="all") return {days:null, cur:ALL.slice(), prev:null};
-  const n = Number(v), t = Date.now();
-  return {days:n,
-    cur: ALL.filter(r=>when(r).getTime() >= t-n*DAY),
-    prev: ALL.filter(r=>{ const x=when(r).getTime(); return x >= t-2*n*DAY && x < t-n*DAY; })};
+  const v = document.getElementById("range").value, now = new Date(), t = now.getTime();
+  let from = null, to = t, label = "";
+  if(v==="all"){ label = "all time"; }
+  else if(v==="month"){ from = new Date(now.getFullYear(), now.getMonth(), 1).getTime(); label = "this month"; }
+  else if(v==="quarter"){ from = new Date(now.getFullYear(), Math.floor(now.getMonth()/3)*3, 1).getTime(); label = "this quarter"; }
+  else if(v==="year"){ from = new Date(now.getFullYear(), 0, 1).getTime(); label = "this year"; }
+  else if(v==="custom"){
+    const a = document.getElementById("dFrom").value, b = document.getElementById("dTo").value;
+    from = a ? new Date(a+"T00:00:00").getTime() : null; to = b ? new Date(b+"T23:59:59").getTime() : t; label = "the dates you picked";
+  } else { from = t - Number(v)*DAY; label = `the last ${v==="365" ? "12 months" : v+" days"}`; }
+  const len = from==null ? null : to - from;
+  return {from, to, label, prevFrom: len ? from - len : null, prevTo: len ? from : null};
+}
+function applyFilters(list){
+  const p = document.getElementById("fProj").value, s = document.getElementById("fSup").value, q = document.getElementById("fReq").value;
+  return list.filter(r => (!p || (r.project_name||"(no project)")===p) && (!s || suppliersOf(r).includes(s)) && (!q || (r.request_by||"(unknown)")===q));
 }
 
+let VIEW = [];   // requisitions in the current view, for Export CSV
 function draw(){
-  const {days, cur:R, prev} = rangeInfo();
+  const rg = rangeInfo();
+  const inRange = (r, a, b) => { const x = when(r).getTime(); return (a==null || x >= a) && x <= b; };
+  const base = applyFilters(ALL);
+  const R = base.filter(r=>inRange(r, rg.from, rg.to));
+  const prev = rg.prevFrom!=null ? base.filter(r=>inRange(r, rg.prevFrom, rg.prevTo - 1)) : null;
+  VIEW = R;
   const live = R.filter(r=>!LIVE_EXCLUDED.includes(r.status));
-  const rangeVal = document.getElementById("range").value;
-  document.getElementById("scopeNote").textContent = `${R.length} requisition${R.length===1?"":"s"} · ${IS_ADMIN ? "all requisitions" : "your requisitions"}`;
+  const F = new Map(R.map(r=>[r, flow(r)]));
+  const filtered = ["fProj","fSup","fReq"].some(id=>document.getElementById(id).value);
+  document.getElementById("fClear").style.display = filtered ? "" : "none";
+  document.getElementById("fCount").textContent = `${R.length} requisition${R.length===1?"":"s"} in ${rg.label}`;
+  document.getElementById("scopeNote").textContent = IS_ADMIN ? "All requisitions you can see" : "The requisitions you submitted or are part of";
 
   /* ---- price baselines (all time, live requisitions): lowest price ever paid per item ---- */
   const liveAll = ALL.filter(r=>!LIVE_EXCLUDED.includes(r.status));
-  const itemHist = new Map();     // key -> [{unit, qty, ts, supplier, tracking}]
+  const itemHist = new Map();
   liveAll.forEach(r=>(r.requisition_items||[]).forEach(it=>{
     const key = RES.keyFor(it.name); const unit = Number(it.unit_price||0);
     if(!key || unit<=0) return;
@@ -341,10 +416,11 @@ function draw(){
   const deliveryShare = (()=>{ const d=live.reduce((a,r)=>a+Number(r.delivery_tax_subtotal||0),0); return totalValue ? d/totalValue*100 : 0; })();
   const prevValue = prev ? prev.filter(r=>!LIVE_EXCLUDED.includes(r.status)).reduce((a,r)=>a+reqTotal(r),0) : null;
   const vals = live.map(reqTotal);
-  const done = R.filter(r=>r.status==="Received" && stepTime(r,4) && r.created_at);
-  const cycles = done.map(r=>(stepTime(r,4)-new Date(r.created_at))/3600000);     // hours
+  const cycles = R.map(r=>F.get(r)).filter(f=>f.received && f.submitted).map(f=>hrs(f.received, f.submitted));
   const SLA_DAYS = 7;
   const onTime = cycles.length ? cycles.filter(h=>h<=SLA_DAYS*24).length/cycles.length*100 : null;
+  const openNow = applyFilters(ALL).filter(r=>OPEN.includes(r.status));                              // open commitments are "now", not limited to the period
+  const committed = openNow.filter(r=>flow(r).level>=1);
   let saving = 0, paidOnPriced = 0;
   live.forEach(r=>(r.requisition_items||[]).forEach(it=>{
     const key = RES.keyFor(it.name), unit=Number(it.unit_price||0), qty=Number(it.qty||0), best=bestOf(key);
@@ -355,82 +431,114 @@ function draw(){
   const declined = R.filter(r=>r.status==="Declined").length;
   const decidedBase = R.filter(r=>r.status!=="Withdrawn").length;
   const declineRate = decidedBase ? declined/decidedBase*100 : null;
+  const byAgent = R.filter(r=>r.submitted_by_agent).length;
 
   const kp = document.getElementById("kpis"); kp.textContent="";
   const tile=(cls,lbl,val,note,noteCls)=>{ const d=document.createElement("div"); d.className="tile "+cls; const a=document.createElement("div"); a.className="lbl"; a.textContent=lbl; const b=document.createElement("div"); b.className="val"; b.textContent=val; const c=document.createElement("div"); c.className="note"+(noteCls?" "+noteCls:""); c.textContent=note; d.append(a,b,c); kp.appendChild(d); };
   let heroNote = `Delivery & tax are ${deliveryShare.toFixed(0)}% of the value`;
-  if(prevValue!=null && prevValue>0){ const ch=(totalValue-prevValue)/prevValue*100; heroNote = `${ch>=0?"▲":"▼"} ${Math.abs(ch).toFixed(0)}% vs the previous ${days} days · delivery & tax ${deliveryShare.toFixed(0)}%`; }
+  if(prevValue!=null && prevValue>0){ const ch=(totalValue-prevValue)/prevValue*100; heroNote = `${ch>=0?"▲":"▼"} ${Math.abs(ch).toFixed(0)}% vs the period before · delivery & tax ${deliveryShare.toFixed(0)}%`; }
+  else if(prevValue===0 && totalValue>0) heroNote = `Nothing in the period before · delivery & tax ${deliveryShare.toFixed(0)}%`;
   tile("hero","Total value", money(totalValue), heroNote, "delta");
-  tile("","Average requisition", vals.length ? money(mean(vals)) : "—", vals.length ? `Median ${money(median(vals))} · ${vals.length} requisitions` : "No requisitions in this period");
-  tile("",`Done within ${SLA_DAYS} days`, onTime==null ? "—" : onTime.toFixed(0)+"%", cycles.length ? `Submit to received · median ${fmtHours(median(cycles))} · ${cycles.length} completed` : "No completed requisitions yet");
-  tile("","Savings opportunity", money(saving), paidOnPriced ? `${(saving/paidOnPriced*100).toFixed(1)}% of priced spend vs lowest price paid before` : "Needs items bought more than once");
+  tile("","Open commitments", money(committed.reduce((a,r)=>a+reqTotal(r),0)), `${committed.length} approved, not yet received · ${openNow.length - committed.length} waiting for approval`);
+  tile("","Average requisition", vals.length ? money(mean(vals)) : "—", vals.length ? `Median ${money(median(vals))} · ${vals.length} requisitions${byAgent ? ` · ${byAgent} by AI agents` : ""}` : "No requisitions in this period");
+  tile("",`Done within ${SLA_DAYS} days`, onTime==null ? "—" : onTime.toFixed(0)+"%", cycles.length ? `Submit to received · median ${fmtHours(median(cycles))} · ${cycles.length} completed` : "No completed requisitions in this period");
+  tile("","Savings opportunity", money(saving), paidOnPriced ? `${(saving/paidOnPriced*100).toFixed(1)}% of priced spend vs the lowest price paid before` : "Needs items bought more than once");
   tile("","Decline rate", declineRate==null ? "—" : declineRate.toFixed(0)+"%", `${declined} declined`);
 
-  /* ---- value over time (+ 3-period moving average) ---- */
-  const weekly = rangeVal==="30" || rangeVal==="90";
+  /* ---- value over time (+ 3-period moving average + forecast for the current period) ---- */
+  const spanDays = (rg.to - (rg.from==null ? Math.min(...R.map(r=>when(r).getTime()), rg.to) : rg.from)) / DAY;
+  const weekly = spanDays <= 100;
+  const bucketOf = d => {
+    if(weekly){ const x=new Date(d); const day=(x.getDay()+6)%7; x.setDate(x.getDate()-day); x.setHours(0,0,0,0); return {sort:x.getTime(), label:`${p2(x.getDate())}/${p2(x.getMonth()+1)}`}; }
+    const x = new Date(d.getFullYear(), d.getMonth(), 1); return {sort:x.getTime(), label:MONTHS[d.getMonth()]+" "+String(d.getFullYear()).slice(2)};
+  };
   const buckets = new Map();
-  live.forEach(r=>{
-    const d = when(r); let key, label, sort;
-    if(weekly){ const x=new Date(d); const day=(x.getDay()+6)%7; x.setDate(x.getDate()-day); x.setHours(0,0,0,0); sort=x.getTime(); key="w"+sort; label=`${p2(x.getDate())}/${p2(x.getMonth()+1)}`; }
-    else { sort=new Date(d.getFullYear(),d.getMonth(),1).getTime(); key="m"+sort; label=MONTHS[d.getMonth()]+" "+String(d.getFullYear()).slice(2); }
-    const b = buckets.get(key) || {label, sort, value:0, n:0}; b.value += reqTotal(r); b.n++; buckets.set(key,b);
-  });
-  const bl = [...buckets.values()].sort((a,b)=>a.sort-b.sort);
+  live.forEach(r=>{ const k = bucketOf(when(r)); const b = buckets.get(k.sort) || {label:k.label, sort:k.sort, value:0, n:0}; b.value += reqTotal(r); b.n++; buckets.set(k.sort, b); });
+  // fill empty weeks / months so gaps show as zero
+  const bl = [];
+  if(buckets.size){
+    const sorts = [...buckets.keys()].sort((a,b)=>a-b); let c = new Date(sorts[0]); const end = bucketOf(new Date(rg.to)).sort;
+    for(let guard=0; c.getTime() <= end && guard < 400; guard++){ const k = bucketOf(c); bl.push(buckets.get(k.sort) || {label:k.label, sort:k.sort, value:0, n:0}); if(weekly) c.setDate(c.getDate()+7); else c.setMonth(c.getMonth()+1); }
+  }
   const timeRows = bl.map(b=>({label:b.label, value:b.value, sub:`${b.n} requisition${b.n===1?"":"s"}`}));
   const ma = bl.map((_,i)=> i<2 ? null : (bl[i].value+bl[i-1].value+bl[i-2].value)/3);
+  // forecast: the current week / month is not over yet, so project it from the pace so far and the recent average
+  let fcText = "";
+  const lastB = bl[bl.length-1];
+  if(lastB && bl.length >= 3 && lastB.sort === bucketOf(new Date()).sort){
+    const now = new Date(), start = new Date(lastB.sort);
+    const len = weekly ? 7 : new Date(now.getFullYear(), now.getMonth()+1, 0).getDate();
+    const done = Math.max(0.5, (now - start)/DAY);
+    const pace = lastB.value / done * len, recent = mean(bl.slice(-4,-1).map(b=>b.value));
+    const est = done/len < 0.35 ? recent : (pace*0.6 + recent*0.4);   // early in the period the pace says little: lean on the recent average
+    if(est > lastB.value){ timeRows[timeRows.length-1] = {label:lastB.label+" est.", value:est, forecast:true, sub:`expected for ${lastB.label} · ${money(lastB.value)} so far`}; ma[ma.length-1] = null; fcText = ` The dashed bar is a forecast for ${weekly?"this week":"this month"} (${money(est)}), from the pace so far and the recent average.`; }
+  }
   document.getElementById("t-spend").textContent = weekly ? "Value by week" : "Value by month";
-  document.getElementById("s-spend").textContent = (weekly ? "Total value submitted each week (week starting Monday)" : "Total value submitted each month") + " — the line smooths it with a 3-period moving average";
-  const lg = document.getElementById("lg-spend"); lg.textContent=""; 
-  [["k-bar","Value"],["k-line","3-period moving average"]].forEach(([c,t])=>{ const sp=document.createElement("span"); const i=document.createElement("i"); i.className=c; sp.append(i, document.createTextNode(t)); lg.appendChild(sp); });
+  document.getElementById("s-spend").textContent = (weekly ? "Total value submitted each week (week starting Monday)" : "Total value submitted each month") + ". The line is a 3-period moving average." + fcText;
+  const lg = document.getElementById("lg-spend"); lg.textContent="";
+  [["k-bar","Value"],["k-line","3-period moving average"]].concat(fcText ? [["k-fc","Forecast"]] : []).forEach(([c,t])=>{ const sp=document.createElement("span"); const i=document.createElement("i"); i.className=c; sp.append(i, document.createTextNode(t)); lg.appendChild(sp); });
   columns(document.getElementById("c-spend"), timeRows, v=>"$"+compact(v), ma);
   dataTable(document.getElementById("d-spend"), [weekly?"Week of":"Month","Requisitions","Value","3-period avg"], bl.map((b,i)=>[b.label, String(b.n), money(b.value), ma[i]==null?"—":money(ma[i])]));
 
-  /* ---- approval funnel ---- */
-  const base = R.filter(r=>r.status!=="Withdrawn");
-  const signed = r => (r.approval_steps||[]).filter(s=>s.status==="Signed").length;
-  // requisitions made with the 3-step flow skip the separate "Procurement approved" stage: Procurement signing = bought
-  const level = r => { const n = signed(r), legacy = (r.approval_steps||[]).length >= 4; return legacy ? n : [0,1,3,4][n] ?? n; };
-  const reached = FUNNEL.map((_,k)=> k===0 ? base.length : base.filter(r=>level(r)>=k).length);
-  const funnelRows = FUNNEL.map((n,k)=>({label:n, value:reached[k], text:`${reached[k]} · ${base.length?Math.round(reached[k]/base.length*100):0}%`, tip:k===0?"All submitted (withdrawn excluded)":`${n} — ${reached[k-1]?Math.round(reached[k]/reached[k-1]*100):0}% of those that reached the previous stage`}));
+  /* ---- approval funnel (3 steps; older 4-step requisitions are counted on the same scale) ---- */
+  const fbase = R.filter(r=>r.status!=="Withdrawn");
+  const reached = FUNNEL.map((_,k)=> fbase.filter(r=>F.get(r).level>=k).length);
+  const funnelRows = FUNNEL.map((n,k)=>({label:n, value:reached[k], text:`${reached[k]} · ${fbase.length?Math.round(reached[k]/fbase.length*100):0}%`, tip:k===0?"All submitted (withdrawn excluded)":`${n} — ${reached[k-1]?Math.round(reached[k]/reached[k-1]*100):0}% of those that reached the step before`}));
   hbars(document.getElementById("c-funnel"), funnelRows);
-  dataTable(document.getElementById("d-funnel"), ["Stage","Requisitions","% of submitted","% of previous stage"], FUNNEL.map((n,k)=>[n, String(reached[k]), (base.length?Math.round(reached[k]/base.length*100):0)+"%", k===0?"—":(reached[k-1]?Math.round(reached[k]/reached[k-1]*100):0)+"%"]));
+  dataTable(document.getElementById("d-funnel"), ["Step","Requisitions","% of submitted","% of step before"], FUNNEL.map((n,k)=>[n, String(reached[k]), (fbase.length?Math.round(reached[k]/fbase.length*100):0)+"%", k===0?"—":(reached[k-1]?Math.round(reached[k]/reached[k-1]*100):0)+"%"]));
 
-  /* ---- time per step: mean / median / P90 ---- */
-  const per = [[],[],[],[]];
-  R.forEach(r=>{
-    let prevT = r.created_at ? new Date(r.created_at) : null;
-    const bucketOf = st => /Manager/.test(st.stage_name||"") ? 0 : /^Procurement/.test(st.stage_name||"") ? 1 : st.stage_name==="Purchase" ? 2 : 3;
-    for(const st of (r.approval_steps||[]).slice().sort((a,b)=>a.step_order-b.step_order)){
-      if(st.status!=="Signed" || !st.signed_at) break;
-      const t = new Date(st.signed_at);
-      if(prevT){ const h=(t-prevT)/3600000; if(h>=0) per[bucketOf(st)].push(h); }
-      prevT = t;
-    }
+  /* ---- time per step + speed by person ---- */
+  const per = [[],[],[]], people = new Map();
+  const addP = (who, i, h) => { if(!who || h==null || h<0) return; const k = who+"|"+i; const e = people.get(k) || {who, i, h:[]}; e.h.push(h); people.set(k, e); };
+  R.forEach(r=>{ const f = F.get(r);
+    const a = hrs(f.approved, f.submitted), o = hrs(f.ordered, f.approved), v = hrs(f.received, f.ordered);
+    if(a!=null && a>=0){ per[0].push(a); addP(f.approved.who, 0, a); }
+    if(o!=null && o>=0){ per[1].push(o); addP(f.ordered.who, 1, o); }
+    if(v!=null && v>=0){ per[2].push(v); addP(f.received.who, 2, v); }
   });
-  const shownSteps = STEP_NAMES.map((n,i)=>i).filter(i=>i!==2 || per[2].length);
-  const timeRowsStep = shownSteps.map(i=>({n:STEP_NAMES[i], i})).map(({n,i})=>({label:n, value:mean(per[i])||0, text:fmtHours(mean(per[i])), tip:`${n} · median ${fmtHours(median(per[i]))} · 90th percentile ${fmtHours(pct(per[i],.9))} · ${per[i].length} requisitions`}));
+  const timeRowsStep = STEP_LABELS.map((n,i)=>({label:n, value:mean(per[i])||0, text:fmtHours(mean(per[i])), tip:`${n} · median ${fmtHours(median(per[i]))} · 90th percentile ${fmtHours(pct(per[i],.9))} · ${per[i].length} requisitions`}));
   hbars(document.getElementById("c-time"), timeRowsStep, {dimExceptMax:true});
-  dataTable(document.getElementById("d-time"), ["Step","Average","Median","90th percentile","Based on"], shownSteps.map(i=>[STEP_NAMES[i], fmtHours(mean(per[i])), fmtHours(median(per[i])), fmtHours(pct(per[i],.9)), per[i].length+" requisitions"]));
+  document.getElementById("s-time").textContent = "Average time each step takes: approval from submission, ordering from approval, receiving from ordering. The slowest step is highlighted.";
+  dataTable(document.getElementById("d-time"), ["Step","Average","Median","90th percentile","Based on"], STEP_LABELS.map((n,i)=>[n, fmtHours(mean(per[i])), fmtHours(median(per[i])), fmtHours(pct(per[i],.9)), per[i].length+" requisitions"]));
+  const sp = document.getElementById("c-speed"); clear(sp);
+  const speedList = [...people.values()].map(e=>({...e, med:median(e.h)})).sort((a,b)=>a.i-b.i || a.med-b.med);
+  if(!speedList.length) emptyNote(sp, "No steps were done in this period.");
+  else plainTable(sp, ["Person","Step","Median","Done"], speedList.slice(0,12).map(e=>[e.who.replace(/\s*\(AI Agent: (.*)\)$/, " 🤖 $1"), STEP_LABELS[e.i], fmtHours(e.med), String(e.h.length)]), [2,3]);
 
-  /* ---- value by project (+ concentration) ---- */
+  /* ---- workload now: who open requisitions are waiting on ---- */
+  const nowT = Date.now();
+  const open = applyFilters(ALL).filter(r=>OPEN.includes(r.status)).map(r=>{
+    const f = flow(r);
+    const lastSigned = (r.approval_steps||[]).filter(s=>s.status==="Signed" && s.signed_at).map(s=>new Date(s.signed_at).getTime()).sort((a,b)=>b-a)[0];
+    const since = lastSigned || (r.created_at ? new Date(r.created_at).getTime() : nowT);
+    return {r, f, days:Math.max(0,Math.floor((nowT-since)/DAY))};
+  });
+  const loadM = new Map();
+  open.forEach(o=>{ const k = o.f.waitingOn + "|" + o.f.stage; const e = loadM.get(k) || {who:o.f.waitingOn, stage:o.f.stage, n:0, value:0, oldest:0}; e.n++; e.value += reqTotal(o.r); e.oldest = Math.max(e.oldest, o.days); loadM.set(k, e); });
+  const ld = document.getElementById("c-load"); clear(ld);
+  const loadList = [...loadM.values()].sort((a,b)=>b.n-a.n || b.oldest-a.oldest);
+  if(!loadList.length) emptyNote(ld, "Nothing is waiting — all caught up.");
+  else plainTable(ld, ["Waiting on","Step","Open","Value","Oldest"], loadList.slice(0,10).map(e=>[e.who, e.stage, String(e.n), money(e.value), e.oldest===1?"1 day":e.oldest+" days"]), [2,3,4]);
+
+  /* ---- value by project (+ concentration), click to filter ---- */
   const byProj = groupSum(live, r=>r.project_name||"(no project)", reqTotal);
   const projAll = [...byProj.entries()].sort((a,b)=>b[1].value-a[1].value);
   const top3 = projAll.slice(0,3).reduce((a,[,v])=>a+v.value,0);
-  document.getElementById("s-proj").textContent = totalValue && projAll.length>3 ? `The top 3 projects account for ${(top3/totalValue*100).toFixed(0)}% of the value` : "Top projects (declined and withdrawn excluded)";
-  const projRows = projAll.slice(0,8).map(([k,v])=>({label:k, value:v.value, text:`${money(v.value)} · ${totalValue?Math.round(v.value/totalValue*100):0}%`, tip:`${k} · ${v.n} requisition${v.n===1?"":"s"}`}));
-  hbars(document.getElementById("c-proj"), projRows);
+  document.getElementById("s-proj").textContent = (totalValue && projAll.length>3 ? `The top 3 projects account for ${(top3/totalValue*100).toFixed(0)}% of the value.` : "Top projects (declined and withdrawn excluded).") + " Click a bar to see only that project.";
+  hbars(document.getElementById("c-proj"), projAll.slice(0,8).map(([k,v])=>({label:k, value:v.value, text:`${money(v.value)} · ${totalValue?Math.round(v.value/totalValue*100):0}%`, tip:`${k} · ${v.n} requisition${v.n===1?"":"s"} · click to filter`, onClick:()=>setFilter("fProj", k)})));
   dataTable(document.getElementById("d-proj"), ["Project","Requisitions","Value","Share"], projAll.map(([k,v])=>[k, String(v.n), money(v.value), (totalValue?(v.value/totalValue*100).toFixed(1):"0")+"%"]));
 
-  /* ---- value by supplier (from the item link) ---- */
+  /* ---- value by supplier (from the item link), click to filter ---- */
+  const supSel = document.getElementById("fSup").value;
   const supM = new Map(); let lineTotal = 0, noLink = 0;
   live.forEach(r=>(r.requisition_items||[]).forEach(it=>{
-    const v = Number(it.total||0)+Number(it.delivery_tax||0), sp = supplierOf(it.link).name; lineTotal += v; if(sp==="(no link)") noLink += v;
-    const e = supM.get(sp) || {value:0, n:0}; e.value += v; e.n++; supM.set(sp,e);
+    const v = Number(it.total||0)+Number(it.delivery_tax||0), s = supplierOf(it.link).name; if(supSel && s!==supSel) return;
+    lineTotal += v; if(s==="(no link)") noLink += v;
+    const e = supM.get(s) || {value:0, n:0}; e.value += v; e.n++; supM.set(s,e);
   }));
   const supAll = [...supM.entries()].sort((a,b)=>b[1].value-a[1].value);
-  document.getElementById("s-sup").textContent = lineTotal ? `Worked out from each item's product link · ${(noLink/lineTotal*100).toFixed(0)}% of line value has no link` : "Worked out from each item's product link";
-  const supRows = supAll.slice(0,8).map(([k,v])=>({label:k, value:v.value, text:`${money(v.value)} · ${lineTotal?Math.round(v.value/lineTotal*100):0}%`, tip:`${k} · ${v.n} item line${v.n===1?"":"s"}`}));
-  hbars(document.getElementById("c-sup"), supRows);
+  document.getElementById("s-sup").textContent = (lineTotal ? `Worked out from each item's product link · ${(noLink/lineTotal*100).toFixed(0)}% of line value has no link.` : "Worked out from each item's product link.") + " Click a bar to see only that supplier.";
+  hbars(document.getElementById("c-sup"), supAll.slice(0,8).map(([k,v])=>({label:k, value:v.value, text:`${money(v.value)} · ${lineTotal?Math.round(v.value/lineTotal*100):0}%`, tip:`${k} · ${v.n} item line${v.n===1?"":"s"} · click to filter`, onClick: k==="(no link)" ? null : ()=>setFilter("fSup", k)})));
   dataTable(document.getElementById("d-sup"), ["Supplier","Item lines","Value","Share"], supAll.map(([k,v])=>[k, String(v.n), money(v.value), (lineTotal?(v.value/lineTotal*100).toFixed(1):"0")+"%"]));
 
   /* ---- savings opportunity per item ---- */
@@ -441,9 +549,9 @@ function draw(){
     const e = saveM.get(key) || {name:String(it.name).trim(), value:0, qty:0, paid:0, best}; e.value += (unit-best.unit)*qty; e.qty += qty; e.paid += unit*qty; saveM.set(key,e);
   }));
   const saveList = [...saveM.values()].sort((a,b)=>b.value-a.value);
-  const saveRows = saveList.slice(0,8).map(e=>({label:e.name, value:e.value, text:money(e.value), tip:`Paid ${money(e.paid/e.qty)} on average · lowest was ${money(e.best.unit)} at ${e.best.supplier}`}));
-  hbars(document.getElementById("c-save"), saveRows);
-  if(!saveRows.length) emptyNote(document.getElementById("c-save"), "No item was bought at different prices in this period.");
+  hbars(document.getElementById("c-save"), saveList.slice(0,8).map(e=>({label:e.name, value:e.value, text:money(e.value), tip:`Paid ${money(e.paid/e.qty)} on average · lowest was ${money(e.best.unit)} at ${e.best.supplier}`})));
+  if(!saveList.length) emptyNote(document.getElementById("c-save"), "No item was bought at different prices in this period.");
+  document.getElementById("s-save").textContent = "What the extra paid over the lowest price ever paid for the same item adds up to" + (IS_ADMIN ? "" : " (based on the requisitions you can see)");
   dataTable(document.getElementById("d-save"), ["Item","Quantity","Avg price paid","Lowest price (supplier)","Extra paid"], saveList.map(e=>[e.name, String(e.qty), money(e.paid/e.qty), `${money(e.best.unit)} (${e.best.supplier})`, money(e.value)]));
 
   /* ---- price movers: first vs latest unit price ---- */
@@ -460,19 +568,11 @@ function draw(){
     const tb=document.createElement("tbody");
     picks.forEach(m=>{ const tr=document.createElement("tr");
       [m.name, money(m.first), money(m.last)].forEach((x,i)=>{ const td=document.createElement("td"); td.textContent=x; if(i) td.className="n"; tr.appendChild(td); });
-      const td=document.createElement("td"); td.className="n"; const sp=document.createElement("span"); sp.className = m.chg>0?"tagup":"tagdn"; sp.textContent=`${m.chg>0?"▲ +":"▼ "}${m.chg.toFixed(0)}%`; td.appendChild(sp); tr.appendChild(td); tb.appendChild(tr); });
+      const td=document.createElement("td"); td.className="n"; const s2=document.createElement("span"); s2.className = m.chg>0?"tagup":"tagdn"; s2.textContent=`${m.chg>0?"▲ +":"▼ "}${m.chg.toFixed(0)}%`; td.appendChild(s2); tr.appendChild(td); tb.appendChild(tr); });
     t.appendChild(tb); mv.appendChild(t);
   }
 
   /* ---- open requisitions: waiting time ---- */
-  const nowT = Date.now();
-  const open = R.filter(r=>OPEN.includes(r.status)).map(r=>{
-    const steps=(r.approval_steps||[]).slice().sort((a,b)=>a.step_order-b.step_order);
-    const pending = steps.find(s=>s.status!=="Signed");
-    const lastSigned = steps.filter(s=>s.status==="Signed" && s.signed_at).map(s=>new Date(s.signed_at).getTime()).sort((a,b)=>b-a)[0];
-    const since = lastSigned || (r.created_at ? new Date(r.created_at).getTime() : nowT);
-    return {r, days:Math.max(0,Math.floor((nowT-since)/DAY)), stage: pending ? (pending.stage_name || ("step "+pending.step_order)) : "—", who: pending && pending.assigned_person_name ? pending.assigned_person_name : "not yet claimed"};
-  });
   const bands = [["0–2 days",0,2],["3–7 days",3,7],["8–14 days",8,14],["15+ days",15,1e9]];
   const ageRows = bands.map(([l,lo,hi])=>({label:l, value:open.filter(o=>o.days>=lo&&o.days<=hi).length}));
   ageRows.forEach(a=>{ a.text=String(a.value); a.tip=`${a.label} · ${a.value} open requisition${a.value===1?"":"s"}`; });
@@ -480,7 +580,7 @@ function draw(){
   if(!open.length) emptyNote(document.getElementById("c-age"), "Nothing is waiting — all caught up.");
   dataTable(document.getElementById("d-age"), ["Waiting","Open requisitions"], ageRows.map(a=>[a.label, a.text]));
   const wt = document.getElementById("c-wait"); clear(wt);
-  const longest = open.sort((a,b)=>b.days-a.days).slice(0,6);
+  const longest = open.slice().sort((a,b)=>b.days-a.days).slice(0,6);
   if(!longest.length) emptyNote(wt,"Nothing is waiting.");
   else {
     const t=document.createElement("table"); t.className="plain";
@@ -488,25 +588,56 @@ function draw(){
     const tb=document.createElement("tbody");
     longest.forEach(o=>{ const tr=document.createElement("tr");
       const td1=document.createElement("td"); const a=document.createElement("a"); a.className="lnk"; a.href="view.html?id="+encodeURIComponent(o.r.id); a.textContent=o.r.tracking_no||"-"; td1.append(a, document.createTextNode(" · "+(o.r.project_name||""))); tr.appendChild(td1);
-      const td2=document.createElement("td"); td2.textContent=`${o.stage} (${o.who})`; tr.appendChild(td2);
+      const td2=document.createElement("td"); td2.textContent = o.f.waitingOn==="Procurement" ? o.f.stage : `${o.f.stage} · ${o.f.waitingOn}`; tr.appendChild(td2);
       const td3=document.createElement("td"); td3.className="n"; td3.textContent=String(o.days); tr.appendChild(td3); tb.appendChild(tr); });
     t.appendChild(tb); wt.appendChild(t);
   }
 
-  /* ---- by requester (admins only: everyone else only sees their own) ---- */
+  /* ---- day of the week ---- */
+  const DOW = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"], dow = [0,0,0,0,0,0,0];
+  R.forEach(r=>{ dow[(when(r).getDay()+6)%7]++; });
+  columns(document.getElementById("c-dow"), DOW.map((d,i)=>({label:d, value:dow[i], sub:`${dow[i]} requisition${dow[i]===1?"":"s"}`})), v=>String(Math.round(v)), null, v=>`${Math.round(v)} requisition${Math.round(v)===1?"":"s"}`, v=>String(v));
+
+  /* ---- by requester (people who can see everything only), click to filter ---- */
   document.getElementById("card-req").style.display = IS_ADMIN ? "" : "none";
-  document.getElementById("s-save").textContent = "What the extra paid over the lowest price ever paid for the same item adds up to" + (IS_ADMIN ? "" : " (based on the requisitions you can see)");
   const byReq = groupSum(live, r=>r.request_by||"(unknown)", reqTotal);
   const reqAll = [...byReq.entries()].sort((a,b)=>b[1].value-a[1].value);
-  const reqRows = reqAll.slice(0,8).map(([k,v])=>({label:k, value:v.value, text:`${money(v.value)} · ${v.n} req.`, tip:`${k} · ${v.n} requisition${v.n===1?"":"s"} · average ${money(v.value/v.n)}`}));
-  hbars(document.getElementById("c-req"), reqRows);
+  document.getElementById("s-req").textContent = "Number of requisitions and their total value" + (byAgent ? `; ${byAgent} of them were submitted by AI agents for their owners` : "") + ". Click a bar to see only that person.";
+  hbars(document.getElementById("c-req"), reqAll.slice(0,8).map(([k,v])=>({label:k, value:v.value, text:`${money(v.value)} · ${v.n} req.`, tip:`${k} · ${v.n} requisition${v.n===1?"":"s"} · average ${money(v.value/v.n)} · click to filter`, onClick:()=>setFilter("fReq", k)})));
   dataTable(document.getElementById("d-req"), ["Requester","Requisitions","Value","Average"], reqAll.map(([k,v])=>[k, String(v.n), money(v.value), money(v.value/v.n)]));
+
+  document.getElementById("foot").textContent = "Values are grand totals in SGD as submitted (prices in other currencies are converted on the form). Declined and withdrawn requisitions are left out of values. Older requisitions with 4 steps are counted on the same 3 steps: approval, ordering, receiving.";
+}
+
+function plainTable(el, headers, rows, numCols){
+  const t=document.createElement("table"); t.className="plain";
+  const hr=document.createElement("tr"); headers.forEach((h,i)=>{ const th=document.createElement("th"); th.textContent=h; if(numCols.includes(i)) th.className="n"; hr.appendChild(th); });
+  const th=document.createElement("thead"); th.appendChild(hr); t.appendChild(th);
+  const tb=document.createElement("tbody");
+  rows.forEach(r=>{ const tr=document.createElement("tr"); r.forEach((c,i)=>{ const td=document.createElement("td"); td.textContent=c; if(numCols.includes(i)) td.className="n"; tr.appendChild(td); }); tb.appendChild(tr); });
+  t.appendChild(tb); el.appendChild(t);
 }
 
 function groupSum(list, keyFn, valFn){
   const m = new Map();
   list.forEach(r=>{ const k = keyFn(r); const e = m.get(k) || {value:0, n:0}; e.value += valFn(r); e.n++; m.set(k,e); });
   return m;
+}
+
+/* ---------- Export CSV: the requisitions in the current view ---------- */
+function exportCsv(){
+  const q = v => { const s = String(v==null?"":v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
+  const rows = [["Tracking no","Date","Project","Location","Requested by","Submitted by AI agent","Status","Grand total (SGD)","Items","Suppliers","Approved by","Approved","Ordered by","Ordered","Received by","Received","Waiting on","Days to receive"]];
+  VIEW.slice().sort((a,b)=>when(b)-when(a)).forEach(r=>{
+    const f = flow(r), d = x => x ? fmtDMY(x.t.toISOString()) : "";
+    rows.push([r.tracking_no, fmtDMY(when(r).toISOString()), r.project_name, r.project_location, r.request_by, r.submitted_by_agent_name || (r.submitted_by_agent ? "yes" : ""), STATUS_LABEL(r.status), Number(r.grand_total||0).toFixed(2),
+      (r.requisition_items||[]).length, suppliersOf(r).join("; "), f.approved?f.approved.who:"", d(f.approved), f.ordered?f.ordered.who:"", d(f.ordered), f.received?f.received.who:"", d(f.received),
+      OPEN.includes(r.status) ? f.waitingOn + " (" + f.stage + ")" : "", f.received && f.submitted ? (hrs(f.received, f.submitted)/24).toFixed(1) : ""]);
+  });
+  const blob = new Blob(["﻿" + rows.map(r=>r.map(q).join(",")).join("\r\n")], {type:"text/csv;charset=utf-8"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  const t = new Date(); a.download = `MR_Analytics_${String(t.getFullYear()).slice(2)}${p2(t.getMonth()+1)}${p2(t.getDate())}.csv`;
+  document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500);
 }
 
 if(myId && myPin) load();

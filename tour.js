@@ -79,10 +79,13 @@
       {sel:'button.primary[onclick^="openEdit"]', t:"Add a project", h:"Anyone can add a project. It is then available to everyone."},
       {sel:"#impBtn", t:"Import", h:"Add many at once from an Excel sheet."}]},
     analytics: {name:"Analytics", steps:[
-      {t:"Analytics", h:"Where the money goes and how long approvals take."},
-      {sel:"#range", t:"Pick a period", h:"Choose the time range for every chart on this page."},
-      {sel:"#kpis", t:"The headline numbers", h:"Total spend, number of requisitions and how long they usually take."},
-      {sel:"#c-spend", t:"Charts", h:"Spend over time, by project and by supplier, and where requisitions are waiting. Point at a chart for the exact numbers."}]},
+      {t:"Analytics", h:"Where the money goes and how fast the 3 steps move: manager approval, ordering and receiving."},
+      {sel:"#filters", t:"Filter", h:"Pick a period (or your own dates), a project, a supplier or a requester. Every number on the page follows."},
+      {sel:"#kpis", t:"The headline numbers", h:"Total value against the period before, <b>open commitments</b> (approved but not yet received), cycle time, savings opportunity and decline rate."},
+      {sel:"#c-spend", t:"Value over time", h:"Value by week or month with a moving average. A dashed bar is the <b>forecast</b> for the current month. Point at a bar for the exact numbers."},
+      {sel:"#c-load", t:"Workload now", h:"Who open requisitions are waiting on and for how long. <b>Speed by person</b> next to it shows how fast each person acts."},
+      {sel:"#c-proj", t:"Drill down", h:"Click a project, supplier or requester bar to see only that one. Press <b>Clear filters</b> to go back."},
+      {sel:".pagehead .btns", t:"Export", h:"<b>Export CSV</b> downloads the requisitions in this view, with who did each step and when."}]},
     settings: {name:"Settings", steps:[
       {t:"Your settings", h:"Your profile, how you are notified, security and more."},
       {sel:"#tabAccount", t:"Account", h:"Your name and position, your <b>saved signature</b>, light or dark mode, and your PIN."},

@@ -409,7 +409,17 @@
 
     <div class="sec" id="analytics">
       <h2>Analytics</h2>
-      <p>Spending, approval speed and price insights. You see your own requisitions; people whose role allows it (for example Admin or Procurement) see everyone's. The page is hidden for roles that do not include it.</p>
+      <p>Spending, approval speed and price insights for the 3 steps: <b>manager approval → ordering (Procurement) → receiving</b>. You see the requisitions you are part of; people whose role allows it (for example Admin or Procurement) see everyone's. The page is hidden for roles that do not include it.</p>
+      <figure><img src="images/manual-analytics.png" alt="The Analytics page" loading="lazy"><figcaption>Analytics: filters, headline numbers and value over time with a forecast</figcaption></figure>
+      <ul>
+        <li><b>Filters</b>: a period (last 30 / 90 days, 12 months, this month, quarter or year, all time, or your own dates), a project, a supplier and a requester. Click any project, supplier or requester bar to filter by it; <b>Clear filters</b> goes back.</li>
+        <li><b>Headline numbers</b>: total value against the period before, <b>open commitments</b> (approved but not yet received), average requisition, how many finished within 7 days, the savings opportunity and the decline rate.</li>
+        <li><b>Value over time</b> by week or month, with a moving average and a dashed <b>forecast</b> for the month that is not over yet.</li>
+        <li><b>Approval funnel</b> and <b>time per step</b> (average, median and 90th percentile), <b>speed by person</b>, and <b>workload now</b>: who open requisitions are waiting on and the oldest wait.</li>
+        <li>Value by project and supplier, savings opportunity by item, price movers, waiting times, the busiest days of the week, and value by requester (including how many AI agents submitted).</li>
+        <li><b>Export CSV</b> downloads the requisitions in the current view, with who approved, ordered and received each one, and when.</li>
+      </ul>
+      <p>Older requisitions made with 4 steps are counted on the same 3 steps. Values are grand totals in SGD; declined and withdrawn requisitions are left out of values.</p>
     </div>
 
     <div class="sec" id="limits">
