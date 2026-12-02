@@ -128,7 +128,7 @@
     .mact button{ padding:14px; font-size:15px; }
   }
 </style>
-<script src="session.js?v=20261201e"></script>
+<script src="session.js?v=20261202a"></script>
 </head>
 <body>
 <div class="bar">
@@ -171,11 +171,11 @@
   </div>
 </div>
 
-<script src="dates.js?v=20261201e"></script>
-<script src="notify.js?v=20261201e"></script>
-<script src="mrf.js?v=20261201e"></script>
-<script src="mrfexport.js?v=20261201e"></script>
-<script src="tour.js?v=20261201e"></script>
+<script src="dates.js?v=20261202a"></script>
+<script src="notify.js?v=20261202a"></script>
+<script src="mrf.js?v=20261202a"></script>
+<script src="mrfexport.js?v=20261202a"></script>
+<script src="tour.js?v=20261202a"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -214,6 +214,15 @@ function setBanner(kind, html){ document.getElementById("banner").innerHTML = ht
 // row total as shown on the reference form = qty x unit price + delivery/tax
 function lineTotal(it){ return num(it.qty)*num(it.unit_price) + num(it.delivery_tax); }
 
+// Mark as ordered is for Procurement only: null = not signed in / not known yet (the server decides), true / false once known
+let meIsProc = null;
+const procOnlyBlocked = o => o === 2 && doc && !MRF.isLegacy(doc.steps) && meIsProc === false;
+(async () => {
+  const sid = sessionStorage.getItem("sl_person_id"), pin = sessionStorage.getItem("sl_pin");
+  if(!sid || !pin) return;
+  try{ const {data: ac} = await supabaseClient.rpc("get_my_access", {p_person_id: sid, p_pin: pin});
+    if(ac && ac.success){ meIsProc = (ac.roles || []).includes("Procurement"); if(doc) render(); } }catch(_){}
+})();
 async function loadDoc(){
   if(!token){ setBanner("err","No signing link provided. Ask whoever sent this for the full link."); return; }
   const {data, error} = await supabaseClient.rpc("get_esign_doc", {p_token: token});
@@ -260,7 +269,7 @@ function render(){
 
   activeOrder = currentSlot();
   const mbar = document.getElementById("mSignBar");      // phones: big Decline / Sign buttons for the box that is waiting
-  if(mbar){ mbar.hidden = !activeOrder; const pb = mbar.querySelector(".primary"); if(activeOrder && pb) pb.textContent = isBtnStep(activeOrder) ? BTN[activeOrder].label : "Approve & sign"; }
+  if(mbar){ mbar.hidden = !activeOrder || procOnlyBlocked(activeOrder); const pb = mbar.querySelector(".primary"); if(activeOrder && pb) pb.textContent = isBtnStep(activeOrder) ? BTN[activeOrder].label : "Approve & sign"; }
   const lblHtml = t => esc(t).replace("PROCUREMENT DEPT", "<u>PROCUREMENT DEPT</u>");
   const stepBy = o => doc.steps.find(s=>s.step_order===o) || {};
   const slotHtml = o => {
@@ -272,6 +281,9 @@ function render(){
     if(s.status==="Declined"){
       return `<div class="slot"><span class="decl">✕ Declined</span></div>
               <div class="who">${esc(s.assigned_person_name||"")}<br>“${esc(s.decline_reason||"")}”</div>`;
+    }
+    if(o===activeOrder && procOnlyBlocked(o)){
+      return `<div class="slot"><span class="locked">Waiting for Procurement</span></div>`;
     }
     if(o===activeOrder && isBtnStep(o)){
       return `<div class="slot"><button class="sign-btn" onclick="confirmStep(${o})">${BTN[o].label}</button></div>
@@ -325,7 +337,8 @@ function render(){
     setBanner("", "");   // the phone summary below already says whose turn it is
   } else {
     const lbl = (!MRF.isLegacy(doc.steps) && activeOrder===1) ? `verification by ${MRF.requiredText(total)}` : SLOTS[activeOrder-1].label.replace(/ :$/,"").replace("TO BE VERIFY BY ","").replace("TO BE VERIFIED BY","verification");
-    setBanner("info", isBtnStep(activeOrder) ? `Next: <b>${esc(SLOTS[activeOrder-1].label.replace(/ :$/,""))}</b>. Press <b>${BTN[activeOrder].label}</b> on the form when it is done — no signature needed. You can export the PDF at any time.` : `Next to sign: <b>${esc(lbl)}</b>. Tap the highlighted box on the form to sign. You can export the PDF at any time.`);
+    if(procOnlyBlocked(activeOrder)) setBanner("info", "Next: <b>Procurement</b> marks it as ordered. Only people with the Procurement role can do this step.");
+    else setBanner("info", isBtnStep(activeOrder) ? `Next: <b>${esc(SLOTS[activeOrder-1].label.replace(/ :$/,""))}</b>. Press <b>${BTN[activeOrder].label}</b> on the form when it is done — no signature needed. You can export the PDF at any time.` : `Next to sign: <b>${esc(lbl)}</b>. Tap the highlighted box on the form to sign. You can export the PDF at any time.`);
   }
 }
 
@@ -366,7 +379,9 @@ function renderMobile(r, items, total){
   const steps = doc.steps.slice().sort((a,b)=>a.step_order-b.step_order);
   const act = steps.find(x=>x.step_order===activeOrder);
   const roleName = st => legacy ? ({1:"Manager",2:"Procurement approval",3:"Purchase",4:"Received"}[st.step_order]||st.stage_name) : ({1:"Verification",2:"Procurement (ordering)",3:"Received"}[st.step_order]||st.stage_name);
-  const turn = activeOrder && act
+  const turn = activeOrder && act && procOnlyBlocked(activeOrder)
+    ? `<div class="m-turn"><b>Waiting for Procurement</b><span>Only people with the Procurement role can mark it as ordered.</span></div>`
+    : activeOrder && act
     ? `<div class="m-turn"><b>Your turn: ${esc(roleName(act))}</b><span>${(!legacy && activeOrder===1) ? "Needs verification by "+esc(MRF.requiredText(total))+". " : ""}${isBtnStep(activeOrder) ? "No signature needed — press “"+BTN[activeOrder].label+"” below when it is done." : "Check the details, then approve & sign or decline below."}</span></div>`
     : (r.status==="Declined"||r.status==="Withdrawn") ? `<div class="m-turn bad"><b>${esc(r.status)}</b><span>This requisition can't be signed.</span></div>`
     : `<div class="m-turn ok"><b>All signatures are in</b><span>Nothing more to sign. You can save a copy as PDF.</span></div>`;

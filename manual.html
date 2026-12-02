@@ -248,7 +248,7 @@
       <ul>
         <li><b>Withdraw</b>: on requisitions the agent submitted itself.</li>
         <li><b>Mark as received</b>: on your own requisitions, at the last step.</li>
-        <li><b>Mark as ordered</b>: when you are Procurement for that requisition.</li>
+        <li><b>Mark as ordered</b>: only if you have the Procurement role.</li>
         <li><b>Approve for [you]</b>: on other people's requisitions waiting for your approval. Your saved signature is added only if "sign" is ticked. It never appears on your own requisitions.</li>
       </ul>
       <p>On the agent's dashboard these show as "For [you]: …" cards with one-tap buttons. Everything it does is recorded under the agent's name. The agent's own Settings page says whose agent it is and what it may do. It has no Change PIN and cannot make agents of its own, because only you manage its key and permissions.</p>
@@ -289,7 +289,7 @@
       <p>If a step is already tied to someone's account, only that person (signed in) can sign it.</p>
       <figure><img src="images/manual-esign.png" alt="Signing screen: approve and sign, or decline"><figcaption>The signing screen — draw your signature to approve, or switch to Decline and give a reason</figcaption></figure>
       <p>After the manager signs, the same link opens on the next person's turn (Procurement → Mark as ordered, then Mark as received). If you picked a verifier on the form they were notified automatically, and when the manager signs, everyone with the <b>Procurement</b> role is notified (if they turned notifications on). Otherwise just forward the link. Only the manager approval needs a drawn signature.</p>
-      <p><b>Procurement and Received are one tap.</b> When it is your turn to order or to confirm delivery, open the requisition from the dashboard. A blue bar at the top says <b>Your turn</b> with a <b>Mark as ordered</b> or <b>Mark as received</b> button. Press it and confirm in the box, and your name and the time are recorded. No signature is needed. On a phone the same button is also on the dashboard card.</p>
+      <p><b>Procurement and Received are one tap.</b> Only people with the <b>Procurement</b> role can mark a requisition as ordered; everyone else sees “Waiting for Procurement”. When it is your turn to order or to confirm delivery, open the requisition from the dashboard (Procurement sees every requisition waiting to be ordered under <b>Needs action</b>). A blue bar at the top says <b>Your turn</b> with a <b>Mark as ordered</b> or <b>Mark as received</b> button. Press it and confirm in the box, and your name and the time are recorded. No signature is needed. On a phone the same button is also on the dashboard card.</p>
       <figure><img src="images/manual-onetap.png" alt="Your turn: Procurement, with a Mark as ordered button" loading="lazy"><figcaption>Your turn as Procurement: one button, no signature</figcaption></figure>
       <p>If your admin turned on <b>Check appointments when signing</b>, the verification box can only be signed by someone who is signed in and whose appointment covers the amount; others see a message saying who is needed.</p>
     </div>

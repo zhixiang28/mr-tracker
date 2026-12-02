@@ -259,7 +259,7 @@
     .hover-pop{ display:none !important; }
   }
 </style>
-<script src="session.js?v=20261201e"></script>
+<script src="session.js?v=20261202a"></script>
 </head>
 <body>
 <div class="app" id="app" style="display:none">
@@ -330,10 +330,10 @@
 
 <div class="hover-pop" id="hoverPop"></div>
 
-<script src="dates.js?v=20261201e"></script>
-<script src="notify.js?v=20261201e"></script>
-<script src="mrf.js?v=20261201e"></script>
-<script src="appbar.js?v=20261201e"></script>
+<script src="dates.js?v=20261202a"></script>
+<script src="notify.js?v=20261202a"></script>
+<script src="mrf.js?v=20261202a"></script>
+<script src="appbar.js?v=20261202a"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
 const SUPABASE_URL = "https://ogxuwchojexznsxvvdhi.supabase.co";
@@ -348,7 +348,7 @@ let allReqs = [];
 let openRows = new Set();
 let activeStageFilter = "";
 let myId = null, myPin = null, myName = null, iAmAdmin = false;
-let agentInfo = null;   // set for an AI agent account: {perms, owner, owner_id, owner_is_procurement}
+let agentInfo = null, iAmProcurement = false;   // set for an AI agent account: {perms, owner, owner_id, owner_is_procurement}
 let mySettings = null;
 
 function escapeHtml(s){ return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
@@ -420,7 +420,8 @@ function computeStats(){
     while(prevSignedUpTo<steps.length && steps[prevSignedUpTo].status==="Signed") prevSignedUpTo++;
     const activeStep = steps[prevSignedUpTo];
     if(activeStep && isCurrentlyActionableStep(r, activeStep, prevSignedUpTo, prevSignedUpTo)){
-      if(activeStep.assigned_person_id===myId){
+      const ordStep = steps.length===3 && activeStep.step_order===2;     // Mark as ordered: Procurement only, whoever it is assigned to
+      if(ordStep ? (iAmProcurement && (!activeStep.assigned_person_id || activeStep.assigned_person_id===myId)) : activeStep.assigned_person_id===myId){
         awaitingMySignature++;
         const btnStep = (steps.length===3 && activeStep.step_order>=2) || (steps.length===4 && activeStep.step_order===4);      // new flow: Procurement / Received are one-tap, no signature
         flag(r, {cls:"warn", text: btnStep ? (activeStep.step_order===2 ? "Waiting for you to order" : "Waiting for you to confirm receipt") : "Awaiting your signature"}, activeStep.stage_name,
@@ -431,7 +432,7 @@ function computeStats(){
         const isRecv = (n===3 && o===3) || (n===4 && o===4), isOrd = n===3 && o===2;
         if(isRecv && P.receive && r.requester_person_id===O){
           awaitingMySignature++; flag(r, {cls:"warn", text:`For ${agentInfo.owner}: confirm receipt`}, activeStep.stage_name, {quick:{token:activeStep.token, order:o}, label:"Mark as received"});
-        } else if(isOrd && P.ordered && (activeStep.assigned_person_id===O || (!activeStep.assigned_person_id && agentInfo.owner_is_procurement))){
+        } else if(isOrd && P.ordered && agentInfo.owner_is_procurement && (!activeStep.assigned_person_id || activeStep.assigned_person_id===O)){
           awaitingMySignature++; flag(r, {cls:"warn", text:`For ${agentInfo.owner}: to order`}, activeStep.stage_name, {quick:{token:activeStep.token, order:o}, label:"Mark as ordered"});
         } else if(o===1 && P.approve && r.requester_person_id!==O && r.submitted_by_agent!==myId && (!activeStep.assigned_person_id || activeStep.assigned_person_id===O)){
           awaitingMySignature++; flag(r, {cls:"warn", text:`For ${agentInfo.owner}: approval`}, activeStep.stage_name, {href:`view.html?id=${encodeURIComponent(r.id)}`, label:"Open to approve"});
@@ -487,7 +488,9 @@ function updateSortArrows(){
 
 async function loadData(){
   setStatus("Loading...");
-  if(agentInfo === null){                                       // once: is this an AI agent account, and what may it do?
+  if(agentInfo === null){                                       // once: is this an AI agent account, and what may it do? is this person Procurement?
+    try{ const {data: ac} = await supabaseClient.rpc("get_my_access", {p_person_id: myId, p_pin: myPin});
+      iAmProcurement = !!(ac && ac.success && (ac.roles || []).includes("Procurement")); }catch(_){}
     agentInfo = false;
     try{ const {data: ap} = await supabaseClient.rpc("get_my_agent_perms", {p_person_id: myId, p_pin: myPin});
       if(ap && ap.success && ap.is_agent && !ap.revoked && ap.owner_id) agentInfo = ap; }catch(_){}
