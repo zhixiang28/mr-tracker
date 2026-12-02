@@ -78,13 +78,39 @@
   details[open] summary::after{ content:"–"; }
   details p{ font-size:14.5px; line-height:1.7; color:#374151; margin:12px 0 0; }
 
+  /* phone bar: Contents button + search (hidden on wide screens, where the side list is always visible) */
+  .mbar{ display:none; }
+  .search-empty{ display:none; font-size:14.5px; color:var(--muted); padding:16px 0 40px; }
+  mark.hit{ background:#fde68a; color:inherit; border-radius:3px; padding:0 1px; }
+  .to-top{ position:fixed; right:16px; bottom:84px; width:44px; height:44px; border-radius:50%; border:1px solid var(--line); background:#fff; color:var(--ink); font-size:18px; box-shadow:0 6px 18px rgba(15,23,42,.15); display:none; align-items:center; justify-content:center; z-index:40; cursor:pointer; }
+  .to-top.show{ display:flex; }
   @media(max-width:900px){
+    nav.top{ padding:14px 16px; }
+    .brand{ font-size:16px; }
+    .top-links{ gap:14px; font-size:13.5px; }
     .layout{ flex-direction:column; }
-    aside{ position:relative; width:100%; height:auto; padding:24px 24px 0; }
-    main{ padding:32px 24px 80px; max-width:none; }
+    .mbar{ display:flex; gap:8px; position:sticky; top:0; z-index:50; background:rgba(255,255,255,.96); backdrop-filter:blur(6px); padding:10px 16px; border-bottom:1px solid var(--line); }
+    .mbar button{ flex:0 0 auto; font:inherit; font-size:14px; font-weight:700; padding:10px 14px; border-radius:10px; border:1px solid var(--line); background:#fff; color:var(--ink); }
+    .mbar input{ flex:1; min-width:0; font:inherit; font-size:16px; padding:9px 12px; border-radius:10px; border:1px solid var(--line); }
+    aside{ display:none; position:fixed; left:0; right:0; top:0; bottom:0; width:auto; height:auto; z-index:60; background:#fff; padding:16px 20px 40px; overflow-y:auto; }
+    aside.open{ display:block; }
+    aside .close-toc{ display:flex !important; }
+    aside li a{ padding:10px 0; font-size:15.5px; border-bottom:1px solid #f1f3f6; }
+    main{ padding:20px 16px 90px; max-width:none; }
+    .page-title{ font-size:28px; }
+    .page-sub{ font-size:15px; margin-bottom:28px; }
+    .sec{ margin-bottom:40px; scroll-margin-top:70px; }
+    .sec h2{ font-size:21px; padding-bottom:10px; margin-bottom:14px; }
+    .sec p, .sec ul, .sec ol, .steps li{ font-size:15px; line-height:1.65; }
+    .callout{ font-size:14px; padding:12px 14px; }
+    figure{ margin:16px 0; }
     .shot-row{ flex-direction:column; }
-    .flow-track{ flex-wrap:wrap; gap:14px; }
-    .flow-track::before{ display:none; }
+    .flow-widget{ padding:18px 12px; }
+    .flow-track{ display:grid; grid-template-columns:repeat(4,1fr); gap:4px; }
+    .flow-track::before{ top:16px; left:12%; right:12%; }
+    .flow-dot{ width:32px; height:32px; margin-bottom:6px; font-size:14px; }
+    .flow-node p{ font-size:11.5px; line-height:1.3; }
+    .flow-detail{ padding:14px 14px; }
   }
 </style>
 </head>
@@ -98,8 +124,10 @@
   </div>
 </nav>
 
+<div class="mbar"><button type="button" onclick="toggleToc(true)" aria-controls="toc">☰ Contents</button><input id="manSearch" type="search" placeholder="Search the manual…" aria-label="Search the manual" autocomplete="off"></div>
 <div class="layout">
-  <aside>
+  <aside id="toc">
+    <div class="close-toc" style="display:none;justify-content:space-between;align-items:center;margin-bottom:14px"><b style="font-size:17px">Contents</b><button type="button" onclick="toggleToc(false)" style="font:inherit;font-size:14px;font-weight:700;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink)">Close ✕</button></div>
     <h4>Getting Started</h4>
     <ul>
       <li><a href="#workflow">How it works</a></li>
@@ -153,7 +181,7 @@
 
     <div class="sec" id="workflow">
       <h2>How it works</h2>
-      <p>Every requisition moves through the same four stages, in order. Click a stage below to see what happens at each one.</p>
+      <p>Every requisition goes through four steps, in order: you <b>submit</b> it, the right manager <b>signs</b>, Procurement presses <b>Mark as ordered</b>, and the person receiving presses <b>Mark as received</b>. Only the manager draws a signature. Tap a step below to see what happens.</p>
       <div class="flow-widget">
         <div class="flow-track" id="flowTrack"></div>
         <div class="flow-detail" id="flowDetail"></div>
@@ -248,7 +276,7 @@
       <ul>
         <li><b>Withdraw</b>: on requisitions the agent submitted itself.</li>
         <li><b>Mark as received</b>: on your own requisitions, at the last step.</li>
-        <li><b>Mark as ordered</b>: when you are Procurement for that requisition.</li>
+        <li><b>Mark as ordered</b>: only if you have the Procurement role.</li>
         <li><b>Approve for [you]</b>: on other people's requisitions waiting for your approval. Your saved signature is added only if "sign" is ticked. It never appears on your own requisitions.</li>
       </ul>
       <p>On the agent's dashboard these show as "For [you]: …" cards with one-tap buttons. Everything it does is recorded under the agent's name. The agent's own Settings page says whose agent it is and what it may do. It has no Change PIN and cannot make agents of its own, because only you manage its key and permissions.</p>
@@ -289,7 +317,7 @@
       <p>If a step is already tied to someone's account, only that person (signed in) can sign it.</p>
       <figure><img src="images/manual-esign.png" alt="Signing screen: approve and sign, or decline"><figcaption>The signing screen — draw your signature to approve, or switch to Decline and give a reason</figcaption></figure>
       <p>After the manager signs, the same link opens on the next person's turn (Procurement → Mark as ordered, then Mark as received). If you picked a verifier on the form they were notified automatically, and when the manager signs, everyone with the <b>Procurement</b> role is notified (if they turned notifications on). Otherwise just forward the link. Only the manager approval needs a drawn signature.</p>
-      <p><b>Procurement and Received are one tap.</b> When it is your turn to order or to confirm delivery, open the requisition from the dashboard. A blue bar at the top says <b>Your turn</b> with a <b>Mark as ordered</b> or <b>Mark as received</b> button. Press it and confirm in the box, and your name and the time are recorded. No signature is needed. On a phone the same button is also on the dashboard card.</p>
+      <p><b>Procurement and Received are one tap.</b> Only people with the <b>Procurement</b> role can mark a requisition as ordered; everyone else sees “Waiting for Procurement”. When it is your turn to order or to confirm delivery, open the requisition from the dashboard (Procurement sees every requisition waiting to be ordered under <b>Needs action</b>). A blue bar at the top says <b>Your turn</b> with a <b>Mark as ordered</b> or <b>Mark as received</b> button. Press it and confirm in the box, and your name and the time are recorded. No signature is needed. On a phone the same button is also on the dashboard card.</p>
       <figure><img src="images/manual-onetap.png" alt="Your turn: Procurement, with a Mark as ordered button" loading="lazy"><figcaption>Your turn as Procurement: one button, no signature</figcaption></figure>
       <p>If your admin turned on <b>Check appointments when signing</b>, the verification box can only be signed by someone who is signed in and whose appointment covers the amount; others see a message saying who is needed.</p>
     </div>
@@ -579,8 +607,8 @@
 const STAGES = [
   { label:"Submit", title:"1. Submit", body:"The requester fills in project details and line items, then submits. The form shows who must verify it for that total (the “Approval rules” button shows the Authorisation Limit table) and gives one signing link to send to that person." },
   { label:"Verified by\nManager", title:"2. Verified by the right manager", body:"The manager the amount requires (Section Manager up to $300, Team Manager up to $500, Division Head up to $1,000, Top Management above) reviews and signs. Declining sends it back to the requester with a reason; approving reveals the next link." },
-  { label:"Procurement\n(approve & buy)", title:"3. Procurement", body:"Procurement (everyone an admin marked as a <b>procurement contact</b> is notified as soon as the manager signs) checks budget and sourcing, buys the items and presses <b>Mark as ordered</b> — no signature needed. The requester is notified." },
-  { label:"Received", title:"4. Received", body:"When the items physically arrive, the person receiving signs “Received by” on the same link — completing the record permanently, signatures and all." },
+  { label:"Procurement\n(ordered)", title:"3. Procurement marks it ordered", body:"Everyone with the <b>Procurement</b> role is notified as soon as the manager signs. Procurement checks budget and sourcing, buys the items and presses <b>Mark as ordered</b>. No signature is needed, and only Procurement can do this step. The requester is notified." },
+  { label:"Received", title:"4. Received", body:"When the items arrive, the person receiving presses <b>Mark as received</b> (on the dashboard card, the form view or the same link). Their name and the time are recorded and the requisition is complete." },
 ];
 
 function renderFlow(activeIdx){
@@ -595,6 +623,44 @@ function renderFlow(activeIdx){
   document.getElementById("flowDetail").innerHTML = `<b>${d.title}</b>${d.body}`;
 }
 renderFlow(0);
+
+/* ---- phone helpers: contents sheet, search, back to top ---- */
+function toggleToc(on){ document.getElementById("toc").classList.toggle("open", on); document.body.style.overflow = on ? "hidden" : ""; }
+document.querySelectorAll("#toc a").forEach(a => a.addEventListener("click", () => toggleToc(false)));
+(function(){
+  const box = document.getElementById("manSearch"); if(!box) return;
+  const secs = [...document.querySelectorAll("main .sec")];
+  const empty = document.createElement("div"); empty.className = "search-empty"; empty.textContent = "Nothing found. Try another word, or open Contents.";
+  document.querySelector("main").appendChild(empty);
+  const intro = [...document.querySelectorAll("main > .page-title, main > .page-sub")];
+  let t = null;
+  box.addEventListener("input", () => { clearTimeout(t); t = setTimeout(run, 150); });
+  function clearMarks(){ document.querySelectorAll("mark.hit").forEach(m => m.replaceWith(document.createTextNode(m.textContent))); secs.forEach(s => s.normalize()); }
+  function run(){
+    clearMarks();
+    const q = box.value.trim().toLowerCase();
+    let shown = 0;
+    secs.forEach(s => { const hit = !q || s.textContent.toLowerCase().includes(q); s.hidden = !hit; if(hit) shown++;
+      if(hit && q){ s.querySelectorAll("details").forEach(d => { if(d.textContent.toLowerCase().includes(q)) d.open = true; }); } });
+    intro.forEach(e => e.hidden = !!q);
+    empty.style.display = q && !shown ? "block" : "none";
+    if(q.length >= 2){                                         // highlight the word in the sections that are left
+      secs.filter(s => !s.hidden).forEach(s => {
+        const w = document.createTreeWalker(s, NodeFilter.SHOW_TEXT, {acceptNode: n => n.parentElement.closest("script,style,button") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT});
+        const nodes = []; while(w.nextNode()) if(w.currentNode.nodeValue.toLowerCase().includes(q)) nodes.push(w.currentNode);
+        nodes.forEach(n => { const v = n.nodeValue, i = v.toLowerCase().indexOf(q); const m = document.createElement("mark"); m.className = "hit"; m.textContent = v.slice(i, i + q.length);
+          const after = n.splitText(i); after.nodeValue = after.nodeValue.slice(q.length); n.parentNode.insertBefore(m, after); });
+      });
+      const first = document.querySelector("mark.hit"); if(first) first.scrollIntoView({block:"center"});
+    } else if(!q) window.scrollTo(0, 0);
+  }
+})();
+(function(){
+  const b = document.createElement("button"); b.type = "button"; b.className = "to-top"; b.setAttribute("aria-label", "Back to top"); b.textContent = "↑";
+  b.onclick = () => window.scrollTo({top:0, behavior:"smooth"});
+  document.body.appendChild(b);
+  addEventListener("scroll", () => b.classList.toggle("show", scrollY > 900), {passive:true});
+})();
 </script>
 
 </body>
