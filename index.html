@@ -194,7 +194,7 @@
   .dmy-wrap{position:relative;display:flex;align-items:center}
   .dmy-wrap .dmy{flex:1;padding-right:34px}
   .dmy-btn{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:transparent;cursor:pointer;color:#6b7280;padding:4px 6px;display:flex;align-items:center;line-height:0}
-  .dmy-btn[hidden]{display:none}
+  .dmy-btn[hidden]{display:none !important}
   .dmy-btn:hover{background:transparent;color:var(--accent)}
   .dmy-picker{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
   input,textarea,select{
@@ -495,7 +495,7 @@
     html.ui-simple .add-row{ width:100%; padding:12px; }
   }
 </style>
-<script src="session.js?v=20261208b"></script>
+<script src="session.js?v=20261208d"></script>
 </head>
 <body>
 <script>
@@ -540,6 +540,7 @@
     <div class="meta">
       <div class="meta-col">
         <div class="field"><label>PROJECT NAME :</label><input id="projectName" autocomplete="off" placeholder="Start typing to find a project…"></div>
+        <div class="field" id="projSubRow"><label id="projSubLbl">SUB-TITLE <i>(optional)</i> :</label><input id="projectSub" list="projSubList" autocomplete="off" placeholder="What it is for, e.g. Water Table" title="What this purchase is for (not the month — the date already says when)"><datalist id="projSubList"></datalist></div>
         <div class="field"><label>PROJECT LOCATION :</label><input id="projectLocation"></div>
         <div class="field"><label>REQUEST BY :</label><input id="requestBy"></div>
         <div class="field"><label>SUPPLY DATE :</label>
@@ -679,16 +680,16 @@
   </div>
 </div>
 
-<script src="dates.js?v=20261208b"></script>
-<script src="notify.js?v=20261208b"></script>
-<script src="mrf.js?v=20261208b"></script>
-<script src="mrfexport.js?v=20261208b"></script>
-<script src="draftshare.js?v=20261208b"></script>
-<script src="notifysetup.js?v=20261208b"></script>
-<script src="appbar.js?v=20261208b"></script>
-<script src="supplier.js?v=20261208b"></script>
-<script src="itemmatch.js?v=20261208b"></script>
-<script src="history.js?v=20261208b"></script>
+<script src="dates.js?v=20261208d"></script>
+<script src="notify.js?v=20261208d"></script>
+<script src="mrf.js?v=20261208d"></script>
+<script src="mrfexport.js?v=20261208d"></script>
+<script src="draftshare.js?v=20261208d"></script>
+<script src="notifysetup.js?v=20261208d"></script>
+<script src="appbar.js?v=20261208d"></script>
+<script src="supplier.js?v=20261208d"></script>
+<script src="itemmatch.js?v=20261208d"></script>
+<script src="history.js?v=20261208d"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -917,7 +918,7 @@ function loadVerifiers(grand){
 function collect(raw){
   return {
     meta:{
-      projectName:val("projectName"), projectLocation:val("projectLocation"),
+      projectName:joinProject(val("projectName"), val("projectSub")), projectSub:cleanSub(val("projectSub")), projectLocation:val("projectLocation"),
       requestBy:val("requestBy"), supplyDate:getDateField("supplyDate")||"", formDate:getDateField("formDate")||"",
       pcNo:val("pcNo"), pmIncharge:val("pmIncharge")
     },
@@ -961,16 +962,57 @@ function datesAreValid(){
 }
 function valEl(el,sel){return el.querySelector(sel).value}
 
+/* ---- Sub-title: what a purchase is for (e.g. Water Table). Required for Internal, optional for other projects.
+   Saved in its own field (project_sub) and shown as "Project (Sub-title)" on the form, PDF and lists. ---- */
+const isInternal = n => /\binternal\b/i.test(String(n||""));
+const cleanSub = sub => String(sub||"").trim().replace(/\s+\d+$/, "").trim();   // no 1, 2, 3 after the sub-title
+function splitProject(full, knownSub){
+  const s = String(full||"").trim();
+  if(knownSub){ const k = cleanSub(knownSub), suffix = ` (${knownSub})`; return {name: s.endsWith(suffix) ? s.slice(0, -suffix.length).trim() : s, sub: k}; }
+  if(!isInternal(s)) return {name:s, sub:""};                                       // older records: only Internal names are split
+  const m = s.match(/\(([^)]*)\)/);
+  const sub = (m ? m[1] : s.replace(/\b(new|internal)\b/gi, "")).replace(/^[\s\-–:]+|[\s\-–:]+$/g, "").trim();
+  return {name:"Internal", sub: cleanSub(sub)};
+}
+function joinProject(name, sub){
+  name = String(name||"").trim(); sub = cleanSub(sub);
+  if(isInternal(name)) name = "Internal";
+  return name && sub ? `${name} (${sub})` : name;
+}
+let PROJECT_SUBS = null;
+async function loadProjectSubs(){
+  if(PROJECT_SUBS) return PROJECT_SUBS;
+  try{ const {data} = await supabaseClient.rpc("list_project_subs", {p_person_id: requesterId, p_pin: requesterPin}); PROJECT_SUBS = (data && data.success && data.subs) || []; }catch(_){ PROJECT_SUBS = []; }
+  return PROJECT_SUBS;
+}
+async function paintProjectSub(){
+  const nameEl = document.getElementById("projectName"), subEl = document.getElementById("projectSub"), lbl = document.getElementById("projSubLbl");
+  if(!nameEl || !subEl) return;
+  const v = nameEl.value.trim();
+  if(isInternal(v) && v.toLowerCase() !== "internal"){                              // typed "Internal (X)" in one go
+    const sp = splitProject(v); nameEl.value = sp.name; if(sp.sub && !subEl.value) subEl.value = sp.sub;
+  }
+  const internal = isInternal(nameEl.value);
+  if(lbl) lbl.innerHTML = internal ? "SUB-TITLE <i style='color:#b91c1c'>(required)</i> :" : "SUB-TITLE <i>(optional)</i> :";
+  // suggest the sub-titles already used for this project, so everyone spells them the same way
+  const list = await loadProjectSubs(), base = (internal ? "internal" : nameEl.value.trim().toLowerCase());
+  const dl = document.getElementById("projSubList"); if(!dl) return;
+  dl.textContent = "";
+  list.filter(x => String(x.project||"").toLowerCase() === base).forEach(x => { const o = document.createElement("option"); o.value = x.sub; dl.appendChild(o); });
+}
 function apply(data){
   if(!data)return;
-  const m=data.meta||{};
+  const m=Object.assign({}, data.meta||{});
+  if(m.projectName !== undefined){ const sp = splitProject(m.projectName, m.projectSub); m.projectName = sp.name; m.projectSub = sp.sub; }
   Object.keys(m).forEach(k=>{
     const el=document.getElementById(k);
     if(!el) return;
+    if(k==="projectSub"){ el.value = m[k] || ""; return; }
     if(k==="formDate") setDateField(k, adminEditId ? m[k] : todayISO());    // the date is the day it is submitted
     else if(k==="supplyDate") setDateField(k, m[k]);
     else el.value=m[k];
   });
+  paintProjectSub();
   document.getElementById("itemsBody").innerHTML="";
   (data.rows||[]).forEach(r=>addRow(r));
   recalc();
@@ -1289,7 +1331,7 @@ async function loadForEdit(requisitionId){
   const items = (req.requisition_items||[]).slice().sort((a,b)=>(a.sn||0)-(b.sn||0));
   apply({
     meta: {
-      projectName: req.project_name || "", projectLocation: req.project_location || "",
+      projectName: req.project_name || "", projectSub: req.project_sub || "", projectLocation: req.project_location || "",
       requestBy: req.request_by || "", supplyDate: req.supply_date || "", formDate: req.form_date || "",
       pcNo: req.pc_no || "", pmIncharge: req.pm_incharge || ""
     },
@@ -1342,6 +1384,9 @@ async function saveSharedProject(){
   setStatus("Saved — everyone can now pick this project from the list.");
 }
 ["projectName","pcNo","projectLocation","pmIncharge"].forEach(id=>{ const el=document.getElementById(id); if(el) el.addEventListener("input", refreshSaveProj); });
+(function(){ const el = document.getElementById("projectName"); if(!el) return;
+  el.addEventListener("input", ()=>{ const l = document.getElementById("projSubLbl"); if(l) l.innerHTML = isInternal(el.value) ? "SUB-TITLE <i style='color:#b91c1c'>(required)</i> :" : "SUB-TITLE <i>(optional)</i> :"; });
+  el.addEventListener("change", paintProjectSub); el.addEventListener("blur", paintProjectSub); })();
 (function initProjectSuggest(){
   const menu = document.createElement("div");
   menu.className = "hs-menu"; menu.setAttribute("role","listbox"); menu.style.display = "none";
@@ -1384,7 +1429,7 @@ async function saveSharedProject(){
   function close(){ menu.style.display = "none"; active = null; }
   function pick(i){
     const p = items[i]; if(!p) return;
-    document.getElementById("projectName").value = p.name;
+    document.getElementById("projectName").value = p.name; paintProjectSub();
     document.getElementById("projectLocation").value = p.location || "";
     document.getElementById("pcNo").value = p.pc_no || "";
     document.getElementById("pmIncharge").value = p.pm_incharge || "";
@@ -1412,6 +1457,7 @@ async function saveSharedProject(){
 function newForm(){
   if(!confirm("Start a new requisition? Unsaved changes will be cleared."))return;
   document.querySelectorAll(".meta input").forEach(i=>{if(i.type!=="date")i.value=""});
+  paintProjectSub();
   setDateField("formDate", todayISO());
   setDateField("supplyDate", "");
   document.getElementById("itemsBody").innerHTML="";
@@ -1531,7 +1577,7 @@ async function loadForAdminEdit(requisitionId){
   const items = (req.requisition_items||[]).slice().sort((a,b)=>(a.sn||0)-(b.sn||0));
   apply({
     meta: {
-      projectName: req.project_name || "", projectLocation: req.project_location || "",
+      projectName: req.project_name || "", projectSub: req.project_sub || "", projectLocation: req.project_location || "",
       requestBy: req.request_by || "", supplyDate: req.supply_date || "", formDate: req.form_date || "",
       pcNo: req.pc_no || "", pmIncharge: req.pm_incharge || ""
     },
@@ -1585,6 +1631,7 @@ async function submitToDashboard(){
   if(!datesAreValid()) return;
   const {meta, rows} = collect();
   if(!meta.projectName){ setStatus("Please enter a Project Name before submitting."); return; }
+  if(isInternal(val("projectName")) && !cleanSub(val("projectSub"))){ setStatus("For an Internal project, add a sub-title (for example Water Table or November)."); document.getElementById("projectSub").focus(); return; }
 
   const fxAll = collectFx(), keep = rows.map((r,i)=>(r[0]||r[1]) ? i : -1).filter(i=>i>=0);
   const realRows = keep.map(i=>rows[i]), realFx = keep.map(i=>fxAll[i]);
@@ -1614,6 +1661,7 @@ async function submitToDashboard(){
     if(!adminEditId){ setDateField("formDate", todayISO()); meta.formDate = todayISO(); }
     const header = {
       project_name: meta.projectName || null,
+      project_sub: meta.projectSub || null,
       project_location: meta.projectLocation || null,
       request_by: meta.requestBy || null,
       supply_date: meta.supplyDate || null,
@@ -1703,6 +1751,7 @@ async function copyText(text){
 
 function resetFormForNext(){
   document.querySelectorAll(".meta input").forEach(i=>{if(i.type!=="date")i.value=""});
+  paintProjectSub();
   setDateField("formDate", todayISO());
   setDateField("supplyDate", "");
   document.getElementById("itemsBody").innerHTML="";
