@@ -410,6 +410,12 @@
   #autoNote:empty{ display:none; }
   .link-copy-box input{ flex:1; border:0; background:transparent; font-size:12px; margin:0; }
   .link-copy-box button{ white-space:nowrap; }
+  .email-draft{ margin:10px 0 12px; border:1px solid #d7dbe0; border-radius:10px; padding:10px 12px; background:#f8fafc; text-align:left; }
+  .email-draft .ed-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:6px; font-size:13px; }
+  .email-draft .ed-head span{ display:flex; align-items:center; gap:10px; }
+  .email-draft .ed-copy{ font:inherit; font-size:13px; font-weight:700; padding:7px 14px; border-radius:8px; border:1px solid #2f6fed !important; background:#2f6fed !important; color:#fff !important; cursor:pointer; }
+  .email-draft .ed-mail{ font-size:12px; font-weight:600; color:#2f6fed; text-decoration:none; }
+  .email-draft textarea{ width:100%; box-sizing:border-box; font:inherit; font-size:13px; line-height:1.5; border:1px solid #d7dbe0; border-radius:8px; padding:8px 10px; background:#fff; color:#1f2933; resize:vertical; }
   .hint{
     color:var(--muted);
     font-size:11.5px;
@@ -489,7 +495,7 @@
     html.ui-simple .add-row{ width:100%; padding:12px; }
   }
 </style>
-<script src="session.js?v=20261208a"></script>
+<script src="session.js?v=20261208b"></script>
 </head>
 <body>
 <script>
@@ -673,16 +679,16 @@
   </div>
 </div>
 
-<script src="dates.js?v=20261208a"></script>
-<script src="notify.js?v=20261208a"></script>
-<script src="mrf.js?v=20261208a"></script>
-<script src="mrfexport.js?v=20261208a"></script>
-<script src="draftshare.js?v=20261208a"></script>
-<script src="notifysetup.js?v=20261208a"></script>
-<script src="appbar.js?v=20261208a"></script>
-<script src="supplier.js?v=20261208a"></script>
-<script src="itemmatch.js?v=20261208a"></script>
-<script src="history.js?v=20261208a"></script>
+<script src="dates.js?v=20261208b"></script>
+<script src="notify.js?v=20261208b"></script>
+<script src="mrf.js?v=20261208b"></script>
+<script src="mrfexport.js?v=20261208b"></script>
+<script src="draftshare.js?v=20261208b"></script>
+<script src="notifysetup.js?v=20261208b"></script>
+<script src="appbar.js?v=20261208b"></script>
+<script src="supplier.js?v=20261208b"></script>
+<script src="itemmatch.js?v=20261208b"></script>
+<script src="history.js?v=20261208b"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -1667,7 +1673,7 @@ async function submitToDashboard(){
     if(!data.success) throw new Error(data.error || "Unknown error");
 
     currentRequisitionId = data.requisition_id;
-    showSubmitResult(data.tracking_no, data.first_token, grand, data.verifier);
+    showSubmitResult(data.tracking_no, data.first_token, grand, data.verifier, {pm: meta.pmIncharge, project: meta.projectName});
     if(currentDraftId){
       // This draft has now been submitted — remove it from the drafts list
       supabaseClient.rpc("finish_draft", {p_person_id: requesterId, p_pin: requesterPin, p_draft_id: currentDraftId});
@@ -1709,12 +1715,27 @@ function resetFormForNext(){
   updateLoginBar();
 }
 
-function showSubmitResult(trackingNo, firstToken, grand, verifierName){
+// ready-to-send email for the PM, filled in from the form
+function emailDraftText(o){
+  const sgd = "SGD " + Number(o.grand||0).toLocaleString("en-SG", {minimumFractionDigits:2, maximumFractionDigits:2});
+  return `Hi ${(o.pm||"").trim() || "there"},\n\nThis is the purchase for ${(o.project||"").trim() || o.trackingNo}, totalling ${sgd}.\n\nPlease find the MRF at this link: ${o.link}`;
+}
+async function copyEmailDraft(btn){
+  const ta = document.getElementById("emailDraftText"); if(!ta) return;
+  ta.select();
+  const ok = await copyText(ta.value);
+  if(btn){ btn.textContent = ok ? "Copied ✓" : "Select and copy"; setTimeout(()=>{ btn.textContent = "Copy email"; }, 2000); }
+  setStatus(ok ? "Email copied — paste it into your email." : "Couldn't copy automatically — the text is selected, press Ctrl+C / long-press to copy.");
+}
+function showSubmitResult(trackingNo, firstToken, grand, verifierName, info){
   const link = new URL("esign.html", window.location.href);
   link.searchParams.set("token", firstToken);
+  info = info || {};
+  const draft = emailDraftText({pm: info.pm, project: info.project, grand, link: link.toString(), trackingNo});
+  const subject = `MRF ${trackingNo}${info.project ? " – " + info.project : ""}`;
   const who = MRF.requiredText(grand), r = MRF.required(grand);
   copyText(link.toString()).then(copied=>{
-    showLinkResult({title:"Request submitted!", sub:`${trackingNo} (${MRF.money(grand)}) is now waiting for ${verifierName || who}.`, link:link.toString(), copied, role:who,
+    showLinkResult({title:"Request submitted!", sub:`${trackingNo} (${MRF.money(grand)}) is now waiting for ${verifierName || who}.`, link:link.toString(), copied, role:who, draft, subject,
       intro:`${verifierName ? `It is assigned to <b>${escHtml(verifierName)}</b> — they are notified if they turned notifications on. You can also <b>send them the link</b> below.` : `<b>Send this one link</b> to the person who signs first.`} The same link then moves to the next person automatically.
         <div class="whosigns"><div><i>1</i><span><b>Verified by ${verifierName ? escHtml(verifierName) : who}</b> — ${MRF.money(grand)} needs ${who}</span></div><div><i>2</i><span><b>Procurement</b> presses “Ordered” (no signature)</span></div><div><i>3</i><span><b>You</b> press “Received” when the items arrive</span></div></div>` +
         (r.doc ? `<p style="color:#b45309;font-weight:700;margin:6px 0 0">${r.doc}.</p>` : "")});
@@ -1726,6 +1747,11 @@ function showLinkResult(o){
     tone:"success", title:o.title, sub:o.sub, track:{done:0, labels:["Manager","Procurement","Received"]},
     html:`<p>${o.intro}</p>
       <div class="link-copy-box"><input type="text" readonly value="${o.link}" id="firstSignLinkInput"><button type="button" onclick="copySignLink()">Copy</button></div>
+      ${o.draft ? `<div class="email-draft">
+        <div class="ed-head"><b>Email to the PM</b><span>
+          <a href="mailto:?subject=${encodeURIComponent(o.subject||"")}&body=${encodeURIComponent(o.draft)}" class="ed-mail">Open in email app</a>
+          <button type="button" class="ed-copy" onclick="copyEmailDraft(this)">Copy email</button></span></div>
+        <textarea id="emailDraftText" readonly rows="8" aria-label="Email draft">${escHtml(o.draft)}</textarea></div>` : ""}
       <div style="display:flex;gap:6px"><input type="email" id="emailLinkInput" placeholder="Or type a company email to send it instead" style="flex:1">
         <button type="button" onclick="emailTheLink('${o.link.replace(/'/g,"\\'")}', '${o.role}', 'emailLinkInput', 'emailLinkStatus')">Send</button></div>
       <div id="emailLinkStatus" style="font-size:11.5px;margin-top:4px;color:#6b7280"></div>`,
