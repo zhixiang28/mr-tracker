@@ -969,10 +969,11 @@ function splitProject(full){
   if(!isInternal(s)) return {name:s, sub:""};
   const m = s.match(/\(([^)]*)\)/);
   const sub = (m ? m[1] : s.replace(/\b(new|internal)\b/gi, "")).replace(/^[\s\-–:]+|[\s\-–:]+$/g, "").trim();
-  return {name:"Internal", sub};
+  return {name:"Internal", sub: cleanSub(sub)};
 }
+const cleanSub = sub => String(sub||"").trim().replace(/\s+\d+$/, "").trim();   // no 1, 2, 3 after the sub-title
 function joinProject(name, sub){
-  name = String(name||"").trim(); sub = String(sub||"").trim();
+  name = String(name||"").trim(); sub = cleanSub(sub);
   return isInternal(name) && sub ? `Internal (${sub})` : name;
 }
 function paintProjectSub(){
@@ -1615,7 +1616,7 @@ async function submitToDashboard(){
   if(!datesAreValid()) return;
   const {meta, rows} = collect();
   if(!meta.projectName){ setStatus("Please enter a Project Name before submitting."); return; }
-  if(isInternal(val("projectName")) && !val("projectSub").trim()){ setStatus("For an Internal project, add a sub-title (for example Water Table or November)."); document.getElementById("projectSub").focus(); return; }
+  if(isInternal(val("projectName")) && !cleanSub(val("projectSub"))){ setStatus("For an Internal project, add a sub-title (for example Water Table or November)."); document.getElementById("projectSub").focus(); return; }
 
   const fxAll = collectFx(), keep = rows.map((r,i)=>(r[0]||r[1]) ? i : -1).filter(i=>i>=0);
   const realRows = keep.map(i=>rows[i]), realFx = keep.map(i=>fxAll[i]);
