@@ -194,7 +194,7 @@
   .dmy-wrap{position:relative;display:flex;align-items:center}
   .dmy-wrap .dmy{flex:1;padding-right:34px}
   .dmy-btn{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:transparent;cursor:pointer;color:#6b7280;padding:4px 6px;display:flex;align-items:center;line-height:0}
-  .dmy-btn[hidden]{display:none}
+  .dmy-btn[hidden], #projSubRow[hidden]{display:none !important}
   .dmy-btn:hover{background:transparent;color:var(--accent)}
   .dmy-picker{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
   input,textarea,select{
@@ -495,7 +495,7 @@
     html.ui-simple .add-row{ width:100%; padding:12px; }
   }
 </style>
-<script src="session.js?v=20261208b"></script>
+<script src="session.js?v=20261208c"></script>
 </head>
 <body>
 <script>
@@ -540,6 +540,7 @@
     <div class="meta">
       <div class="meta-col">
         <div class="field"><label>PROJECT NAME :</label><input id="projectName" autocomplete="off" placeholder="Start typing to find a project…"></div>
+        <div class="field" id="projSubRow" hidden><label>SUB-TITLE :</label><input id="projectSub" autocomplete="off" placeholder="e.g. Water Table, November" title="For Internal: what this purchase is for"></div>
         <div class="field"><label>PROJECT LOCATION :</label><input id="projectLocation"></div>
         <div class="field"><label>REQUEST BY :</label><input id="requestBy"></div>
         <div class="field"><label>SUPPLY DATE :</label>
@@ -679,16 +680,16 @@
   </div>
 </div>
 
-<script src="dates.js?v=20261208b"></script>
-<script src="notify.js?v=20261208b"></script>
-<script src="mrf.js?v=20261208b"></script>
-<script src="mrfexport.js?v=20261208b"></script>
-<script src="draftshare.js?v=20261208b"></script>
-<script src="notifysetup.js?v=20261208b"></script>
-<script src="appbar.js?v=20261208b"></script>
-<script src="supplier.js?v=20261208b"></script>
-<script src="itemmatch.js?v=20261208b"></script>
-<script src="history.js?v=20261208b"></script>
+<script src="dates.js?v=20261208c"></script>
+<script src="notify.js?v=20261208c"></script>
+<script src="mrf.js?v=20261208c"></script>
+<script src="mrfexport.js?v=20261208c"></script>
+<script src="draftshare.js?v=20261208c"></script>
+<script src="notifysetup.js?v=20261208c"></script>
+<script src="appbar.js?v=20261208c"></script>
+<script src="supplier.js?v=20261208c"></script>
+<script src="itemmatch.js?v=20261208c"></script>
+<script src="history.js?v=20261208c"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -917,7 +918,7 @@ function loadVerifiers(grand){
 function collect(raw){
   return {
     meta:{
-      projectName:val("projectName"), projectLocation:val("projectLocation"),
+      projectName:joinProject(val("projectName"), val("projectSub")), projectLocation:val("projectLocation"),
       requestBy:val("requestBy"), supplyDate:getDateField("supplyDate")||"", formDate:getDateField("formDate")||"",
       pcNo:val("pcNo"), pmIncharge:val("pmIncharge")
     },
@@ -961,16 +962,41 @@ function datesAreValid(){
 }
 function valEl(el,sel){return el.querySelector(sel).value}
 
+/* ---- Internal projects: one project "Internal" with a sub-title (e.g. Water Table, November), saved as "Internal (Water Table)" ---- */
+const isInternal = n => /\binternal\b/i.test(String(n||""));
+function splitProject(full){
+  const s = String(full||"").trim();
+  if(!isInternal(s)) return {name:s, sub:""};
+  const m = s.match(/\(([^)]*)\)/);
+  const sub = (m ? m[1] : s.replace(/\b(new|internal)\b/gi, "")).replace(/^[\s\-–:]+|[\s\-–:]+$/g, "").trim();
+  return {name:"Internal", sub};
+}
+function joinProject(name, sub){
+  name = String(name||"").trim(); sub = String(sub||"").trim();
+  return isInternal(name) && sub ? `Internal (${sub})` : name;
+}
+function paintProjectSub(){
+  const nameEl = document.getElementById("projectName"), row = document.getElementById("projSubRow"), subEl = document.getElementById("projectSub");
+  if(!nameEl || !row) return;
+  if(isInternal(nameEl.value) && /\(|\binternal\b.+/i.test(nameEl.value.trim()) && nameEl.value.trim().toLowerCase() !== "internal"){   // typed "Internal (X)" in one go
+    const sp = splitProject(nameEl.value); nameEl.value = sp.name; if(sp.sub && !subEl.value) subEl.value = sp.sub;
+  }
+  row.hidden = !isInternal(nameEl.value);
+  if(row.hidden) subEl.value = "";
+}
 function apply(data){
   if(!data)return;
-  const m=data.meta||{};
+  const m=Object.assign({}, data.meta||{});
+  if(m.projectName !== undefined){ const sp = splitProject(m.projectName); m.projectName = sp.name; m.projectSub = sp.sub; }
   Object.keys(m).forEach(k=>{
     const el=document.getElementById(k);
     if(!el) return;
+    if(k==="projectSub"){ el.value = m[k] || ""; return; }
     if(k==="formDate") setDateField(k, adminEditId ? m[k] : todayISO());    // the date is the day it is submitted
     else if(k==="supplyDate") setDateField(k, m[k]);
     else el.value=m[k];
   });
+  { const row = document.getElementById("projSubRow"); if(row) row.hidden = !isInternal(document.getElementById("projectName").value); }
   document.getElementById("itemsBody").innerHTML="";
   (data.rows||[]).forEach(r=>addRow(r));
   recalc();
@@ -1342,6 +1368,9 @@ async function saveSharedProject(){
   setStatus("Saved — everyone can now pick this project from the list.");
 }
 ["projectName","pcNo","projectLocation","pmIncharge"].forEach(id=>{ const el=document.getElementById(id); if(el) el.addEventListener("input", refreshSaveProj); });
+(function(){ const el = document.getElementById("projectName"); if(!el) return;
+  el.addEventListener("input", ()=>{ document.getElementById("projSubRow").hidden = !isInternal(el.value); });
+  el.addEventListener("change", paintProjectSub); el.addEventListener("blur", paintProjectSub); })();
 (function initProjectSuggest(){
   const menu = document.createElement("div");
   menu.className = "hs-menu"; menu.setAttribute("role","listbox"); menu.style.display = "none";
@@ -1384,7 +1413,7 @@ async function saveSharedProject(){
   function close(){ menu.style.display = "none"; active = null; }
   function pick(i){
     const p = items[i]; if(!p) return;
-    document.getElementById("projectName").value = p.name;
+    document.getElementById("projectName").value = p.name; paintProjectSub();
     document.getElementById("projectLocation").value = p.location || "";
     document.getElementById("pcNo").value = p.pc_no || "";
     document.getElementById("pmIncharge").value = p.pm_incharge || "";
@@ -1412,6 +1441,7 @@ async function saveSharedProject(){
 function newForm(){
   if(!confirm("Start a new requisition? Unsaved changes will be cleared."))return;
   document.querySelectorAll(".meta input").forEach(i=>{if(i.type!=="date")i.value=""});
+  document.getElementById("projSubRow").hidden = true;
   setDateField("formDate", todayISO());
   setDateField("supplyDate", "");
   document.getElementById("itemsBody").innerHTML="";
@@ -1585,6 +1615,7 @@ async function submitToDashboard(){
   if(!datesAreValid()) return;
   const {meta, rows} = collect();
   if(!meta.projectName){ setStatus("Please enter a Project Name before submitting."); return; }
+  if(isInternal(val("projectName")) && !val("projectSub").trim()){ setStatus("For an Internal project, add a sub-title (for example Water Table or November)."); document.getElementById("projectSub").focus(); return; }
 
   const fxAll = collectFx(), keep = rows.map((r,i)=>(r[0]||r[1]) ? i : -1).filter(i=>i>=0);
   const realRows = keep.map(i=>rows[i]), realFx = keep.map(i=>fxAll[i]);
@@ -1703,6 +1734,7 @@ async function copyText(text){
 
 function resetFormForNext(){
   document.querySelectorAll(".meta input").forEach(i=>{if(i.type!=="date")i.value=""});
+  document.getElementById("projSubRow").hidden = true;
   setDateField("formDate", todayISO());
   setDateField("supplyDate", "");
   document.getElementById("itemsBody").innerHTML="";

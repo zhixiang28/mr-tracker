@@ -109,7 +109,7 @@
   @media (max-width:980px){ .kpis{ grid-template-columns:1fr 1fr; } .tile.hero{ grid-column:1 / -1; } .grid{ grid-template-columns:1fr; } }
   @media (max-width:520px){ .hrow{ grid-template-columns:90px 1fr; } .tile.hero .val{ font-size:40px; } }
 </style>
-<script src="session.js?v=20261208b"></script>
+<script src="session.js?v=20261208c"></script>
 </head>
 <body>
 <div class="wrap">
@@ -151,6 +151,7 @@
       <div class="card"><h2>Workload now</h2><div class="sub">Who open requisitions are waiting on, and the oldest wait</div><div id="c-load"></div></div>
       <div class="card"><h2>Speed by person</h2><div class="sub">How long each person takes to act on their step (median), in this period</div><div id="c-speed"></div></div>
       <div class="card"><h2>Value by project</h2><div class="sub" id="s-proj"></div><div id="c-proj"></div><details><summary>View as table</summary><div id="d-proj"></div></details></div>
+      <div class="card" id="card-int" style="display:none"><h2>Internal, by sub-title</h2><div class="sub" id="s-int"></div><div id="c-int"></div><details><summary>View as table</summary><div id="d-int"></div></details></div>
       <div class="card"><h2>Value by supplier</h2><div class="sub" id="s-sup"></div><div id="c-sup"></div><details><summary>View as table</summary><div id="d-sup"></div></details></div>
       <div class="card"><h2>Savings opportunity by item</h2><div class="sub" id="s-save">What the extra paid over the lowest price ever paid for the same item adds up to</div><div id="c-save"></div><details><summary>View as table</summary><div id="d-save"></div></details></div>
       <div class="card"><h2>Price movers</h2><div class="sub">Items bought more than once: first price paid versus latest</div><div id="c-move"></div></div>
@@ -164,10 +165,10 @@
 </div>
 <div id="tip" role="tooltip"></div>
 
-<script src="dates.js?v=20261208b"></script>
-<script src="appbar.js?v=20261208b"></script>
-<script src="supplier.js?v=20261208b"></script>
-<script src="itemmatch.js?v=20261208b"></script>
+<script src="dates.js?v=20261208c"></script>
+<script src="appbar.js?v=20261208c"></script>
+<script src="supplier.js?v=20261208c"></script>
+<script src="itemmatch.js?v=20261208c"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script>
 const SUPABASE_URL = "https://ogxuwchojexznsxvvdhi.supabase.co";
@@ -354,11 +355,25 @@ const mean = a => a.length ? a.reduce((x,y)=>x+y,0)/a.length : null;
 const reqTotal = r => Number(r.grand_total||0);
 const hrs = (a,b) => (a && b) ? (a.t - (b.t || b)) / 3600000 : null;
 const suppliersOf = r => [...new Set((r.requisition_items||[]).map(it=>supplierOf(it.link).name))];
+/* Internal projects: every project name with "internal" in it is one project, "Internal", with a sub-title
+   ("Internal (Water Table)" -> Water Table; "Internal (November) 2" -> November; "New internal (Nov)" -> November) */
+const MONTH_FULL = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const isInternal = n => /\binternal\b/i.test(String(n||""));
+const projOf = r => isInternal(r.project_name) ? "Internal" : (r.project_name || "(no project)");
+function subOf(r){
+  const s = String(r.project_name||"").trim();
+  if(!isInternal(s)) return "";
+  const m = s.match(/\(([^)]*)\)/);
+  let sub = (m ? m[1] : s.replace(/\b(new|internal)\b/gi, "")).replace(/^[\s\-–:]+|[\s\-–:]+$/g, "").replace(/\s+\d+$/, "").trim();
+  const mon = MONTH_FULL.find(x => sub.length >= 3 && x.toLowerCase().startsWith(sub.toLowerCase()));
+  if(mon) sub = mon;
+  return sub ? sub.replace(/\b\w/g, c=>c.toUpperCase()) : "(no sub-title)";
+}
 
 /* ---------- filters ---------- */
 function fillFilters(){
   const opt = (sel, values) => { const el = document.getElementById(sel), keep = el.value; values.sort((a,b)=>a.localeCompare(b)).forEach(v=>{ const o=document.createElement("option"); o.value=v; o.textContent=v; el.appendChild(o); }); el.value = keep; };
-  opt("fProj", [...new Set(ALL.map(r=>r.project_name||"(no project)"))]);
+  opt("fProj", [...new Set(ALL.map(projOf))]);
   opt("fSup", [...new Set(ALL.flatMap(suppliersOf))]);
   opt("fReq", [...new Set(ALL.map(r=>r.request_by||"(unknown)"))]);
   document.getElementById("fReq").style.display = IS_ADMIN ? "" : "none";
@@ -382,7 +397,7 @@ function rangeInfo(){
 }
 function applyFilters(list){
   const p = document.getElementById("fProj").value, s = document.getElementById("fSup").value, q = document.getElementById("fReq").value;
-  return list.filter(r => (!p || (r.project_name||"(no project)")===p) && (!s || suppliersOf(r).includes(s)) && (!q || (r.request_by||"(unknown)")===q));
+  return list.filter(r => (!p || projOf(r)===p) && (!s || suppliersOf(r).includes(s)) && (!q || (r.request_by||"(unknown)")===q));
 }
 
 let VIEW = [];   // requisitions in the current view, for Export CSV
@@ -521,12 +536,23 @@ function draw(){
   else plainTable(ld, ["Waiting on","Step","Open","Value","Oldest"], loadList.slice(0,10).map(e=>[e.who, e.stage, String(e.n), money(e.value), e.oldest===1?"1 day":e.oldest+" days"]), [2,3,4]);
 
   /* ---- value by project (+ concentration), click to filter ---- */
-  const byProj = groupSum(live, r=>r.project_name||"(no project)", reqTotal);
+  const byProj = groupSum(live, projOf, reqTotal);
   const projAll = [...byProj.entries()].sort((a,b)=>b[1].value-a[1].value);
   const top3 = projAll.slice(0,3).reduce((a,[,v])=>a+v.value,0);
   document.getElementById("s-proj").textContent = (totalValue && projAll.length>3 ? `The top 3 projects account for ${(top3/totalValue*100).toFixed(0)}% of the value.` : "Top projects (declined and withdrawn excluded).") + " Click a bar to see only that project.";
   hbars(document.getElementById("c-proj"), projAll.slice(0,8).map(([k,v])=>({label:k, value:v.value, text:`${money(v.value)} · ${totalValue?Math.round(v.value/totalValue*100):0}%`, tip:`${k} · ${v.n} requisition${v.n===1?"":"s"} · click to filter`, onClick:()=>setFilter("fProj", k)})));
   dataTable(document.getElementById("d-proj"), ["Project","Requisitions","Value","Share"], projAll.map(([k,v])=>[k, String(v.n), money(v.value), (totalValue?(v.value/totalValue*100).toFixed(1):"0")+"%"]));
+
+  /* ---- Internal by sub-title ---- */
+  const internalLive = live.filter(r=>projOf(r)==="Internal");
+  document.getElementById("card-int").style.display = internalLive.length ? "" : "none";
+  if(internalLive.length){
+    const intTotal = internalLive.reduce((a,r)=>a+reqTotal(r),0);
+    const bySub = [...groupSum(internalLive, subOf, reqTotal).entries()].sort((a,b)=>b[1].value-a[1].value);
+    document.getElementById("s-int").textContent = `${internalLive.length} internal requisition${internalLive.length===1?"":"s"}, ${money(intTotal)} in total${totalValue ? ` (${(intTotal/totalValue*100).toFixed(0)}% of all value)` : ""}, by the sub-title filled in on the form.`;
+    hbars(document.getElementById("c-int"), bySub.slice(0,10).map(([k,v])=>({label:k, value:v.value, text:`${money(v.value)} · ${v.n} req.`, tip:`Internal · ${k} · ${v.n} requisition${v.n===1?"":"s"} · ${intTotal?Math.round(v.value/intTotal*100):0}% of internal`})));
+    dataTable(document.getElementById("d-int"), ["Sub-title","Requisitions","Value","Share of internal"], bySub.map(([k,v])=>[k, String(v.n), money(v.value), (intTotal?(v.value/intTotal*100).toFixed(1):"0")+"%"]));
+  }
 
   /* ---- value by supplier (from the item link), click to filter ---- */
   const supSel = document.getElementById("fSup").value;
@@ -627,10 +653,10 @@ function groupSum(list, keyFn, valFn){
 /* ---------- Export CSV: the requisitions in the current view ---------- */
 function exportCsv(){
   const q = v => { const s = String(v==null?"":v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
-  const rows = [["Tracking no","Date","Project","Location","Requested by","Submitted by AI agent","Status","Grand total (SGD)","Items","Suppliers","Approved by","Approved","Ordered by","Ordered","Received by","Received","Waiting on","Days to receive"]];
+  const rows = [["Tracking no","Date","Project","Project group","Sub-title","Location","Requested by","Submitted by AI agent","Status","Grand total (SGD)","Items","Suppliers","Approved by","Approved","Ordered by","Ordered","Received by","Received","Waiting on","Days to receive"]];
   VIEW.slice().sort((a,b)=>when(b)-when(a)).forEach(r=>{
     const f = flow(r), d = x => x ? fmtDMY(x.t.toISOString()) : "";
-    rows.push([r.tracking_no, fmtDMY(when(r).toISOString()), r.project_name, r.project_location, r.request_by, r.submitted_by_agent_name || (r.submitted_by_agent ? "yes" : ""), STATUS_LABEL(r.status), Number(r.grand_total||0).toFixed(2),
+    rows.push([r.tracking_no, fmtDMY(when(r).toISOString()), r.project_name, projOf(r), subOf(r), r.project_location, r.request_by, r.submitted_by_agent_name || (r.submitted_by_agent ? "yes" : ""), STATUS_LABEL(r.status), Number(r.grand_total||0).toFixed(2),
       (r.requisition_items||[]).length, suppliersOf(r).join("; "), f.approved?f.approved.who:"", d(f.approved), f.ordered?f.ordered.who:"", d(f.ordered), f.received?f.received.who:"", d(f.received),
       OPEN.includes(r.status) ? f.waitingOn + " (" + f.stage + ")" : "", f.received && f.submitted ? (hrs(f.received, f.submitted)/24).toFixed(1) : ""]);
   });
