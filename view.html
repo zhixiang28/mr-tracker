@@ -84,6 +84,7 @@
     table{ display:block; overflow-x:auto; -webkit-overflow-scrolling:touch; }
     /* phones: every item is a card, so nothing is cut off or needs sideways scrolling */
     table.items-t{ overflow:visible; }
+    .items-t td.c-r{ grid-column:1/-1; }
     .items-t thead{ display:none; }
     .items-t, .items-t tbody, .items-t tfoot{ display:block; width:100%; }
     .items-t tr.itm{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px 10px; padding:11px 12px; margin-bottom:9px; border:1px solid var(--line); border-radius:12px; background:var(--paper,#fff); }
@@ -140,8 +141,17 @@
     .sign-status{ font-size:10.5px; padding:3px 7px; }
     .sign-meta{ font-size:10px; }
   }
+  .recv-tick{ display:inline-flex; align-items:center; gap:6px; font-size:12.5px; font-weight:700; color:#1f2933; cursor:pointer; white-space:nowrap; padding:4px 8px; border:1px solid var(--line,#d7dbe0); border-radius:8px; background:#fff; }
+  .recv-tick input{ width:16px; height:16px; margin:0; accent-color:#16a34a; }
+  .recv-tick.on{ border-color:#86efac; background:#f0fdf4; color:#15803d; }
+  .recv-ok{ color:#15803d; font-weight:700; font-size:12.5px; white-space:nowrap; }
+  .recv-no{ color:var(--muted,#6b7280); font-size:12.5px; }
+  .recv-prog{ display:flex; align-items:center; gap:14px; margin:4px 0 10px; padding:10px 12px; border:1px solid var(--line,#d7dbe0); border-radius:10px; font-size:13px; }
+  .recv-prog > div:first-child{ flex:1; } .recv-prog span{ color:var(--muted,#6b7280); margin-left:6px; }
+  .recv-bar{ width:160px; height:8px; background:#e5e7eb; border-radius:99px; overflow:hidden; } .recv-bar i{ display:block; height:100%; background:#16a34a; border-radius:99px; }
+  @media (max-width:720px){ .recv-bar{ width:90px; } .recv-tick{ padding:8px 10px; font-size:14px; } .recv-tick input{ width:20px; height:20px; } }
 </style>
-<script src="session.js?v=20261208d"></script>
+<script src="session.js?v=20261214a"></script>
 </head>
 <body>
 <div class="wrap">
@@ -161,11 +171,11 @@
   <div class="sheet" id="content"><div class="center-note">Loading...</div></div>
 </div>
 
-<script src="dates.js?v=20261208d"></script>
-<script src="notify.js?v=20261208d"></script>
-<script src="mrf.js?v=20261208d"></script>
-<script src="mrfexport.js?v=20261208d"></script>
-<script src="appbar.js?v=20261208d"></script>
+<script src="dates.js?v=20261214a"></script>
+<script src="notify.js?v=20261214a"></script>
+<script src="mrf.js?v=20261214a"></script>
+<script src="mrfexport.js?v=20261214a"></script>
+<script src="appbar.js?v=20261214a"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
@@ -333,6 +343,41 @@ function canMark(step, steps){
   const first = steps.find(x=>x.status!=="Signed");
   return !!first && first.id === step.id;                  // only the step whose turn it is
 }
+/* ---- receiving item by item: tick each item as it arrives (after Procurement has ordered) ---- */
+function canTickItems(req, steps){
+  if(!myId || !req || req.status !== "Purchased") return false;
+  const last = steps[steps.length-1]; if(!last || last.status === "Signed") return false;
+  if(agentPerms) return !!agentPerms.receive && req.requester_person_id === agentOwnerId;
+  return !last.assigned_person_id || last.assigned_person_id === myId;
+}
+function itemRecvCell(it, req, steps){
+  const when = it.received_at ? fmtDMY(it.received_at) : "";
+  const done = `<span class="recv-ok" title="${escHtml(`Received${it.received_by ? " by " + it.received_by : ""}${when ? " on " + when : ""}`)}">✓ ${escHtml(when || "Received")}</span>`;
+  if(canTickItems(req, steps)){
+    return `<label class="recv-tick${it.received ? " on" : ""}"><input type="checkbox" ${it.received ? "checked" : ""} onchange="tickItem('${escHtml(it.id)}', this)"> ${it.received ? escHtml(when ? "Received " + when : "Received") : "Mark received"}</label>`;
+  }
+  return it.received ? done : (req.status === "Purchased" ? `<span class="recv-no">Not yet</span>` : `<span class="recv-no">—</span>`);
+}
+function itemsProgress(items, req, steps){
+  const n = items.length, done = items.filter(i=>i.received).length;
+  if(!n || (req.status !== "Purchased" && !done)) return "";
+  const pct = Math.round(done/n*100);
+  const tip = canTickItems(req, steps) ? (done < n ? " Tick each item as it arrives." : " Everything is here.") : "";
+  return `<div class="recv-prog"><div><b>${done} of ${n} item${n===1?"":"s"} received</b><span>${tip}</span></div><div class="recv-bar"><i style="width:${pct}%"></i></div></div>`;
+}
+async function tickItem(itemId, box){
+  const on = box.checked; box.disabled = true;
+  const {data, error} = await supabaseClient.rpc("mark_item_received", {p_person_id: myId, p_pin: myPin, p_item_id: itemId, p_on: on});
+  if(error || !data || !data.success){ box.checked = !on; box.disabled = false; alert((data && data.error) || (error && error.message) || "Could not save that."); return; }
+  const it = (currentReq.requisition_items||[]).find(x=>x.id===itemId);
+  if(it){ it.received = on; it.received_at = on ? new Date().toISOString() : null; it.received_by = on ? (sessionStorage.getItem("sl_person_name")||"") : null; }
+  render(currentReq);
+  if(on && data.done === data.total){                        // the last item arrived: offer to finish the requisition
+    const last = currentSteps[currentSteps.length-1];
+    if(last && canMark(last, currentSteps)) Notify.show({tone:"success", title:"All items received", sub:`All ${data.total} item${data.total===1?"":"s"} are ticked. Mark the whole requisition as received?`,
+      primary:{label:"Mark as received", onClick:()=>{ setTimeout(()=>markStep(last.token, last.step_order), 50); }}, secondary:{label:"Not yet"}});
+  }
+}
 async function markStep(token, order){
   const name = sessionStorage.getItem("sl_person_name") || "you";
   if(!(await (window.AppBar && AppBar.confirmOnce ? AppBar.confirmOnce : async () => true)({title: markWord(order) + "?", text: `This records ${name} and the time on the requisition.`, confirmLabel: markWord(order)}))) return;
@@ -410,6 +455,7 @@ function render(req){
       <td class="num c-u" data-l="Unit price">${money(it.unit_price)}</td>
       <td class="num c-d" data-l="Delivery / tax">${money(it.delivery_tax)}</td>
       <td class="num c-t" data-l="Total">${money(it.total)}</td>
+      <td class="c-r" data-l="Received">${itemRecvCell(it, req, steps)}</td>
     </tr>`).join("");
 
   document.getElementById("content").innerHTML = `
@@ -435,13 +481,14 @@ function render(req){
       <div class="meta-row"><span class="k">PM In-Charge</span><span class="v">${escHtml(req.pm_incharge||"-")}</span></div>
     </div>
 
+    ${itemsProgress(items, req, steps)}
     <table class="items-t">
-      <thead><tr><th>S/N</th><th>Name</th><th>Description</th><th class="num">Qty</th><th class="num">Unit Price</th><th class="num">Delv/Tax</th><th class="num">Total</th></tr></thead>
-      <tbody>${itemRows || '<tr><td colspan="7" style="text-align:center;color:var(--muted)">No line items</td></tr>'}</tbody>
+      <thead><tr><th>S/N</th><th>Name</th><th>Description</th><th class="num">Qty</th><th class="num">Unit Price</th><th class="num">Delv/Tax</th><th class="num">Total</th><th>Received</th></tr></thead>
+      <tbody>${itemRows || '<tr><td colspan="8" style="text-align:center;color:var(--muted)">No line items</td></tr>'}</tbody>
       <tfoot>
-        <tr><td colspan="6">Materials Subtotal</td><td class="num">${money(req.materials_subtotal)}</td></tr>
-        <tr><td colspan="6">Delivery / Tax Subtotal</td><td class="num">${money(req.delivery_tax_subtotal)}</td></tr>
-        <tr><td colspan="6">GRAND TOTAL</td><td class="num">${money(req.grand_total)}</td></tr>
+        <tr><td colspan="6">Materials Subtotal</td><td class="num">${money(req.materials_subtotal)}</td><td></td></tr>
+        <tr><td colspan="6">Delivery / Tax Subtotal</td><td class="num">${money(req.delivery_tax_subtotal)}</td><td></td></tr>
+        <tr><td colspan="6">GRAND TOTAL</td><td class="num">${money(req.grand_total)}</td><td></td></tr>
       </tfoot>
     </table>
 
